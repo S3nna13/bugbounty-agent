@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Finding",
+  "type": "object",
+  "required": ["id", "engagement_id", "title", "description", "status"],
+  "properties": {
+    "id": { "type": "string" },
+    "engagement_id": { "type": "string" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "cwe_ids": { "type": "array", "items": { "type": "string" } },
+    "severity_guess": { "type": ["string", "null"] },
+    "status": { "type": "string" },
+    "evidence_ids": { "type": "array", "items": { "type": "string" } },
+    "raw": { "type": "object" }
+  }
+}

@@ -1,0 +1,12 @@
+.venv/
+.venv-bb/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.bb_agent_data/
+dist/
+build/

@@ -1,0 +1,29 @@
+# Security assessment — {{ engagement_name }}
+
+_Generated draft. Validate every finding against program scope and manual testing._
+
+## Findings summary
+
+| ID | Title | Severity | CWE | Evidence IDs |
+|----|-------|----------|-----|--------------|
+{% for f in findings %}
+| {{ loop.index }} | {{ f.title }} | {{ f.severity }} | {{ f.cwe_ids | join(', ') }} | {{ f.evidence_ids | join(', ') }} |
+{% endfor %}
+
+{% for f in findings %}
+## {{ loop.index }}. {{ f.title }}
+
+- **Severity (draft):** {{ f.severity }}
+- **CVSS vector (draft):** {{ f.cvss_vector }}
+- **Approx. base score (draft):** {{ "%.1f" | format(f.cvss_score) }}
+- **Status:** {{ f.status }}
+
+### Description
+
+{{ f.description }}
+
+### Remediation
+
+_Address root cause; add tests; reference OWASP ASVS controls where applicable._
+
+{% endfor %}

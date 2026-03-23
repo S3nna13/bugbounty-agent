@@ -1,0 +1,30 @@
+# Example scope manifest — authorized bug bounty / lab only
+name: example-engagement
+program_url: https://example.com/security
+domains:
+  - example.com
+hosts: []
+cidrs: []
+out_of_scope_patterns: []
+allow_tools:
+  - subfinder
+  - httpx
+  - katana
+  - nuclei
+  - semgrep
+  - trivy
+nuclei_tags_allowlist:
+  - tech
+  - discovery
+  - misconfiguration
+nuclei_severities:
+  - info
+  - low
+  - medium
+  - high
+  - critical
+rate_limits:
+  requests_per_second: 2.0
+  max_concurrent_tools: 2
+max_engagement_runtime_seconds: 3600
+# kill_switch_file: /tmp/bb-agent-kill

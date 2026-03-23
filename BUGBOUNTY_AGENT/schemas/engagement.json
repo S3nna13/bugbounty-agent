@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engagement",
+  "type": "object",
+  "required": ["id", "name", "status", "scope_path", "data_dir"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "status": { "type": "string" },
+    "scope_path": { "type": "string" },
+    "data_dir": { "type": "string" },
+    "created_at": { "type": "string" }
+  }
+}
