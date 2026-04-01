@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -19,6 +19,18 @@ class ScopeManifest(BaseModel):
     """Written authorization scope — deny-by-default for anything not listed."""
 
     name: str = Field(..., description="Engagement label for audit logs")
+    engagement_profile: Literal["web", "api"] = Field(
+        default="web",
+        description="web=typical app; api=REST/OpenAPI-focused tagging and flows",
+    )
+    openapi_url: str | None = Field(
+        default=None,
+        description="Optional OpenAPI/Swagger URL for API engagements (audit/reference)",
+    )
+    openapi_path: str | None = Field(
+        default=None,
+        description="Optional local path to openapi.json / swagger.yaml",
+    )
     program_url: str | None = Field(default=None, description="Bug bounty / VDP URL")
     domains: list[str] = Field(default_factory=list, description="Allowlisted bare domains")
     hosts: list[str] = Field(default_factory=list, description="Additional FQDNs or IPs")
@@ -30,12 +42,33 @@ class ScopeManifest(BaseModel):
         default_factory=lambda: [
             "subfinder",
             "httpx",
+            "dnsx",
             "katana",
+            "naabu",
             "nuclei",
             "semgrep",
             "trivy",
+            "gitleaks",
+            "zap",
         ],
         description="Tool names the orchestrator may invoke",
+    )
+    # Threat intelligence enrichment flags (opt-in, require API keys in env)
+    threat_intel_enabled: bool = Field(
+        default=False,
+        description="Enable external threat intel enrichment for findings",
+    )
+    shodan_enabled: bool = Field(
+        default=False,
+        description="Enrich IP-based findings with Shodan data (requires SHODAN_API_KEY)",
+    )
+    virustotal_enabled: bool = Field(
+        default=False,
+        description="Enrich domain findings with VirusTotal reputation (requires VT_API_KEY)",
+    )
+    censys_enabled: bool = Field(
+        default=False,
+        description="Enrich IP findings with Censys data (requires CENSYS_API_ID/SECRET)",
     )
     nuclei_tags_allowlist: list[str] = Field(
         default_factory=lambda: ["tech", "discovery", "misconfiguration"],
@@ -44,8 +77,26 @@ class ScopeManifest(BaseModel):
     nuclei_severities: list[str] = Field(
         default_factory=lambda: ["info", "low", "medium", "high", "critical"],
     )
+    scan_mode: Literal["passive_safe", "active_approved"] = Field(
+        default="passive_safe",
+        description="active_approved requires CLI --approve-active-scan for full Nuclei posture",
+    )
+    approval_ref: str | None = Field(
+        default=None,
+        description="Optional program ticket or written consent reference for audit",
+    )
+    nuclei_exclude_tags: list[str] = Field(
+        default_factory=list,
+        description="Extra Nuclei -etags excludes (merged with passive-safe defaults)",
+    )
     rate_limits: RateLimits = Field(default_factory=RateLimits)
     max_engagement_runtime_seconds: int = Field(default=3600, ge=60, le=86400)
+    autonomous_mode: bool = Field(default=False)
+    time_budget_sec: int = Field(default=3600)
+    max_agent_iterations: int = Field(default=50)
+    allow_poc_generation: bool = Field(default=False)
+    platform: str | None = Field(default=None)
+    program_handle: str | None = Field(default=None)
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",
