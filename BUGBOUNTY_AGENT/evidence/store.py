@@ -26,6 +26,22 @@ def _connect(db_path: Path) -> sqlite3.Connection:
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS chat_sessions (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  engagement_id TEXT,
+  model TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  ts TEXT NOT NULL,
+  tool_uses TEXT NOT NULL DEFAULT '[]',
+  FOREIGN KEY(session_id) REFERENCES chat_sessions(id)
+);
 CREATE TABLE IF NOT EXISTS engagements (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -75,6 +91,38 @@ CREATE TABLE IF NOT EXISTS evidence (
   sha256 TEXT NOT NULL,
   meta TEXT NOT NULL,
   FOREIGN KEY(engagement_id) REFERENCES engagements(id)
+);
+CREATE TABLE IF NOT EXISTS training_samples (
+    id TEXT PRIMARY KEY,
+    engagement_id TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    label TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS platform_reports (
+    id TEXT PRIMARY KEY,
+    engagement_id TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    program_handle TEXT NOT NULL,
+    platform_report_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_tasks (
+    id TEXT PRIMARY KEY,
+    engagement_id TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    target TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result TEXT,
+    created_at TEXT NOT NULL,
+    completed_at TEXT
 );
 """
 
@@ -240,3 +288,74 @@ class EvidenceStore:
                 )
             )
         return out
+
+    def add_training_sample(self, *, engagement_id: str, finding_id: str,
+                             text: str, label: str, severity: str, platform: str) -> None:
+        import datetime
+        conn = self._conn()
+        try:
+            conn.execute(
+                "INSERT INTO training_samples VALUES (?,?,?,?,?,?,?,?)",
+                (str(uuid.uuid4()), engagement_id, finding_id, text, label, severity,
+                 platform, datetime.datetime.utcnow().isoformat())
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def list_training_samples(self) -> list[dict]:
+        conn = self._conn()
+        try:
+            rows = conn.execute("SELECT * FROM training_samples").fetchall()
+        finally:
+            conn.close()
+        cols = ["id", "engagement_id", "finding_id", "text", "label", "severity", "platform", "created_at"]
+        return [dict(zip(cols, r)) for r in rows]
+
+    def count_training_samples(self) -> int:
+        conn = self._conn()
+        try:
+            result = conn.execute("SELECT COUNT(*) FROM training_samples").fetchone()[0]
+        finally:
+            conn.close()
+        return result
+
+    def add_platform_report(self, *, engagement_id: str, finding_id: str,
+                             platform: str, program_handle: str,
+                             platform_report_id: str, status: str) -> None:
+        import datetime
+        now = datetime.datetime.utcnow().isoformat()
+        conn = self._conn()
+        try:
+            conn.execute(
+                "INSERT OR REPLACE INTO platform_reports VALUES (?,?,?,?,?,?,?,?,?)",
+                (str(uuid.uuid4()), engagement_id, finding_id, platform,
+                 program_handle, platform_report_id, status, now, now)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def update_platform_report_status(self, platform_report_id: str, status: str) -> None:
+        import datetime
+        conn = self._conn()
+        try:
+            conn.execute(
+                "UPDATE platform_reports SET status=?, updated_at=? WHERE platform_report_id=?",
+                (status, datetime.datetime.utcnow().isoformat(), platform_report_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def list_platform_reports(self, engagement_id: str) -> list[dict]:
+        conn = self._conn()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM platform_reports WHERE engagement_id=?", (engagement_id,)
+            ).fetchall()
+        finally:
+            conn.close()
+        cols = ["id", "engagement_id", "finding_id", "platform", "program_handle",
+                "platform_report_id", "status", "submitted_at", "updated_at"]
+        return [dict(zip(cols, r)) for r in rows]
