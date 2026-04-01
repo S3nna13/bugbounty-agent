@@ -309,8 +309,7 @@ class EvidenceStore:
             rows = conn.execute("SELECT * FROM training_samples").fetchall()
         finally:
             conn.close()
-        cols = ["id", "engagement_id", "finding_id", "text", "label", "severity", "platform", "created_at"]
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(r) for r in rows]
 
     def count_training_samples(self) -> int:
         conn = self._conn()
@@ -325,16 +324,19 @@ class EvidenceStore:
                              platform_report_id: str, status: str) -> None:
         import datetime
         now = datetime.datetime.utcnow().isoformat()
-        conn = self._conn()
         try:
-            conn.execute(
-                "INSERT OR REPLACE INTO platform_reports VALUES (?,?,?,?,?,?,?,?,?)",
-                (str(uuid.uuid4()), engagement_id, finding_id, platform,
-                 program_handle, platform_report_id, status, now, now)
-            )
-            conn.commit()
-        finally:
-            conn.close()
+            conn = self._conn()
+            try:
+                conn.execute(
+                    "INSERT INTO platform_reports VALUES (?,?,?,?,?,?,?,?,?)",
+                    (str(uuid.uuid4()), engagement_id, finding_id, platform,
+                     program_handle, platform_report_id, status, now, now)
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass  # duplicate platform_report_id — already submitted
 
     def update_platform_report_status(self, platform_report_id: str, status: str) -> None:
         import datetime
@@ -356,6 +358,4 @@ class EvidenceStore:
             ).fetchall()
         finally:
             conn.close()
-        cols = ["id", "engagement_id", "finding_id", "platform", "program_handle",
-                "platform_report_id", "status", "submitted_at", "updated_at"]
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(r) for r in rows]
