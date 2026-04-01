@@ -23,12 +23,15 @@ class ModelRouter:
         return self._claude_complete(prompt, system)
 
     def _claude_complete(self, prompt: str, system: str) -> str:
-        import anthropic
-        client = anthropic.Anthropic(api_key=self._api_key)
-        kwargs: dict = {"model": self._model, "max_tokens": 2048,
-                        "messages": [{"role": "user", "content": prompt}]}
-        if system:
-            kwargs["system"] = system
-        resp = client.messages.create(**kwargs)
-        log.info("model_router_used_claude", model=self._model)
-        return resp.content[0].text
+        try:
+            import anthropic
+            client = anthropic.Anthropic(api_key=self._api_key)
+            kwargs: dict = {"model": self._model, "max_tokens": 2048,
+                            "messages": [{"role": "user", "content": prompt}]}
+            if system:
+                kwargs["system"] = system
+            resp = client.messages.create(**kwargs)
+            log.info("model_router_used_claude", model=self._model)
+            return resp.content[0].text
+        except Exception as e:
+            raise RuntimeError(f"Claude API error ({type(e).__name__}): {e}") from e

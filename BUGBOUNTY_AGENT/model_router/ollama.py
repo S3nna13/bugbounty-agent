@@ -19,7 +19,7 @@ class OllamaClient:
             r.raise_for_status()
             return r.json()["message"]["content"]
         except Exception as e:
-            raise RuntimeError(f"Ollama unavailable: {e}") from e
+            raise RuntimeError(f"Ollama error ({type(e).__name__}): {e}") from e
 
     def is_available(self) -> bool:
         try:

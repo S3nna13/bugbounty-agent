@@ -8,14 +8,18 @@ def _launch_hf_job(api, dataset_repo: str, base_model: str, hub_repo: str) -> st
     """Launch QLoRA fine-tuning via HuggingFace Jobs API."""
     try:
         # Build the training script inline — avoids needing a separate file in the repo
-        train_script = f"""
+        train_script = """
+import os
 from datasets import load_dataset
 from trl import SFTTrainer, SFTConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig
-model = AutoModelForCausalLM.from_pretrained("{base_model}", load_in_4bit=True)
-tokenizer = AutoTokenizer.from_pretrained("{base_model}")
-dataset = load_dataset("{dataset_repo}", split="train")
+_base_model = os.environ["BB_BASE_MODEL"]
+_dataset_repo = os.environ["BB_DATASET_REPO"]
+_hub_repo = os.environ["BB_HUB_REPO"]
+model = AutoModelForCausalLM.from_pretrained(_base_model, load_in_4bit=True)
+tokenizer = AutoTokenizer.from_pretrained(_base_model)
+dataset = load_dataset(_dataset_repo, split="train")
 trainer = SFTTrainer(
     model=model, tokenizer=tokenizer, train_dataset=dataset,
     args=SFTConfig(output_dir="./output", num_train_epochs=3,
@@ -24,13 +28,18 @@ trainer = SFTTrainer(
     dataset_text_field="text",
 )
 trainer.train()
-trainer.model.push_to_hub("{hub_repo}")
-tokenizer.push_to_hub("{hub_repo}")
+trainer.model.push_to_hub(_hub_repo)
+tokenizer.push_to_hub(_hub_repo)
 """
         job = api.create_job(
             docker_image="huggingface/trl-latest",
             command=["python", "-c", train_script],
-            environment={"HF_TOKEN": api.token},
+            environment={
+                "HF_TOKEN": api.token,
+                "BB_BASE_MODEL": base_model,
+                "BB_DATASET_REPO": dataset_repo,
+                "BB_HUB_REPO": hub_repo,
+            },
         )
         return job.id
     except Exception as e:

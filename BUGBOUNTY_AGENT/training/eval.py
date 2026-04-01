@@ -46,13 +46,15 @@ class EvalHarness:
             ds = load_dataset("bstee615/bigvul", split=f"train[:{n}]", trust_remote_code=True)
             return [{"text": r.get("func_before", ""), "label": str(r.get("vul", 0))}
                     for r in ds]
-        except Exception:
+        except Exception as e:
+            log.warning("bigvul_load_failed", error=str(e))
             return []
 
     def run_internal_suite(self, n: int = 100) -> EvalResult:
         import time
         samples = self._load_bigvul_sample(n)
         if not samples:
+            log.warning("internal_suite_no_samples")
             return EvalResult(suite="internal", model=self._model_label,
                               precision=0.0, recall=0.0, f1=0.0,
                               refusal_rate=0.0, latency_ms=0.0)
