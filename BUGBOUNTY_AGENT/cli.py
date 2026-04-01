@@ -319,6 +319,9 @@ def model_group() -> None:
 @click.option("--from", "hub_repo", required=True)
 def model_pull(hub_repo: str) -> None:
     """Download a GGUF model from HuggingFace and load into Ollama."""
+    import re
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", hub_repo):
+        raise click.BadParameter("Expected format: owner/repo-name", param_hint="'--from'")
     click.echo(f"Pulling {hub_repo} into Ollama...")
     click.echo("Run: ollama pull hf.co/" + hub_repo)
 
@@ -354,6 +357,7 @@ def eval_cmd(suite: str, model_backend: str, compare: str | None) -> None:
     from BUGBOUNTY_AGENT.model_router.router import ModelRouter
     from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
+    # None → EvalHarness uses keyword-match heuristic fallback (see EvalHarness._predict)
     router = ModelRouter(ollama_base_url=s.ollama_base_url,
                          anthropic_api_key=s.anthropic_api_key,
                          model=s.default_model) if model_backend == "local" else None
