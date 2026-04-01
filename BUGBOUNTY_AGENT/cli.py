@@ -1,4 +1,4 @@
-"""CLI entrypoint: bb-agent run scope.yaml"""
+"""CLI entrypoint: bb-agent run scope.yaml | bb-agent chat"""
 
 from __future__ import annotations
 
@@ -13,8 +13,25 @@ from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
 
 
 @click.group()
-def main() -> None:
+@click.option(
+    "--json-logs",
+    is_flag=True,
+    default=False,
+    envvar="BB_JSON_LOGS",
+    help="Emit structured JSON logs (for Docker/production; default: human-readable)",
+)
+@click.option(
+    "--log-level",
+    default="INFO",
+    envvar="BB_LOG_LEVEL",
+    help="Log level: DEBUG, INFO, WARNING, ERROR",
+)
+@click.pass_context
+def main(ctx: click.Context, json_logs: bool, log_level: str) -> None:
     """Autonomous Bug-Bounty Agent — authorized scope only."""
+    from BUGBOUNTY_AGENT.logging import configure_logging
+
+    configure_logging(json_output=json_logs, level=log_level)
 
 
 @main.command("run")
@@ -26,7 +43,18 @@ def main() -> None:
     help="SQLite + blob storage root",
 )
 @click.option("--code-path", type=click.Path(exists=True, file_okay=False), default=None)
-def run_cmd(scope_yaml: str, data_dir: Path, code_path: str | None) -> None:
+@click.option(
+    "--approve-active-scan",
+    is_flag=True,
+    default=False,
+    help="Acknowledge active_approved Nuclei posture (required with scan_mode: active_approved)",
+)
+def run_cmd(
+    scope_yaml: str,
+    data_dir: Path,
+    code_path: str | None,
+    approve_active_scan: bool,
+) -> None:
     """Run one engagement from a scope manifest (YAML)."""
     manifest = ScopeManifest.from_yaml(scope_yaml)
     store = EvidenceStore(data_dir)
@@ -36,6 +64,14 @@ def run_cmd(scope_yaml: str, data_dir: Path, code_path: str | None) -> None:
         "engagement_started",
         {"name": manifest.name, "engagement_id": eng.id, "scope": str(scope_yaml)},
     )
+    if approve_active_scan:
+        audit.append(
+            "active_scan_cli_approved",
+            {
+                "engagement_id": eng.id,
+                "scope": str(Path(scope_yaml).resolve()),
+            },
+        )
     data_path = Path(eng.data_dir)
     state = run_graph(
         manifest=manifest,
@@ -46,12 +82,197 @@ def run_cmd(scope_yaml: str, data_dir: Path, code_path: str | None) -> None:
         data_dir=data_path,
         base_dir=data_dir,
         code_path=code_path,
+        approve_active_scan=approve_active_scan,
     )
     click.echo(f"Done. Steps: {state.get('steps')}")
     if state.get("report_path"):
         click.echo(f"Report: {state['report_path']}")
     if state.get("error"):
         click.echo(f"Error: {state['error']}", err=True)
+
+
+@main.command("chat")
+@click.option(
+    "--scope",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="Auto-load this scope YAML at startup",
+)
+@click.option(
+    "--data-dir",
+    type=click.Path(path_type=Path),
+    default=Path(".bb_agent_data"),
+    help="SQLite + blob storage root",
+)
+@click.option("--session-id", default=None, help="Resume a previous chat session")
+@click.option(
+    "--model",
+    default="claude-opus-4-6",
+    help="Anthropic model ID (default: claude-opus-4-6)",
+)
+def chat_cmd(
+    scope: str | None,
+    data_dir: Path,
+    session_id: str | None,
+    model: str,
+) -> None:
+    """Start interactive natural-language chat interface.
+
+    Requires the 'chat' extras: pip install 'bugbounty-agent[chat]'
+
+    Examples:
+
+        bb-agent chat
+
+        bb-agent chat --scope scope.yaml
+
+        bb-agent chat --session-id <id>  (resume previous session)
+    """
+    # Deferred import — users without [chat] extras can still use 'run'
+    from BUGBOUNTY_AGENT.chat.repl import run_repl
+
+    run_repl(
+        data_dir=data_dir,
+        scope_yaml=scope,
+        session_id=session_id,
+        model=model,
+    )
+
+
+@main.command("sync")
+@click.option("--platform", required=True,
+              type=click.Choice(["h1", "bugcrowd", "intigriti", "yeswehack"]))
+@click.option("--program", required=True)
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
+def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
+    """Pull live program scope from a bug bounty platform."""
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
+    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
+    from BUGBOUNTY_AGENT.config import get_settings
+    s = get_settings()
+    adapters = {
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+    }
+    scope_data = adapters[platform].sync_scope(program)
+    click.echo(f"Synced scope from {platform}/{program}: {scope_data}")
+
+
+@main.command("submit")
+@click.option("--engagement-id", required=True)
+@click.option("--platform", required=True,
+              type=click.Choice(["h1", "bugcrowd", "intigriti", "yeswehack"]))
+@click.option("--program", required=True)
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
+@click.option("--dry-run", is_flag=True, default=False)
+def submit_cmd(engagement_id: str, platform: str, program: str,
+               data_dir: Path, dry_run: bool) -> None:
+    """Submit findings from an engagement to a bug bounty platform."""
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
+    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+    from BUGBOUNTY_AGENT.config import get_settings
+    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
+                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+    s = get_settings()
+    adapters = {
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+    }
+    data_dir.mkdir(parents=True, exist_ok=True)
+    store = EvidenceStore(data_dir)
+    audit = AuditLog(data_dir / "audit.jsonl")
+    bridge = PlatformBridge(adapter=adapters[platform], store=store,
+                            audit=audit, engagement_id=engagement_id,
+                            platform_name=_PLATFORM_NAMES[platform])
+    findings = store.list_findings(engagement_id)
+    submitted, skipped = 0, 0
+    for f in findings:
+        try:
+            rid = bridge.submit_finding(f, program_handle=program, dry_run=dry_run)
+            if rid:
+                submitted += 1
+            else:
+                skipped += 1
+        except Exception:
+            skipped += 1
+    label = "[DRY RUN] " if dry_run else ""
+    click.echo(f"{label}Submitted {submitted}, skipped {skipped} (duplicates/dry-run/errors)")
+
+
+@main.command("watch")
+@click.option("--platform", required=True,
+              type=click.Choice(["h1", "bugcrowd", "intigriti", "yeswehack"]))
+@click.option("--program", required=True)
+@click.option("--engagement-id", required=True)
+@click.option("--interval", default=300, show_default=True)
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
+def watch_cmd(platform: str, program: str, engagement_id: str,
+              interval: int, data_dir: Path) -> None:
+    """Poll platform for report status changes and sync to local store."""
+    import time
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
+    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+    from BUGBOUNTY_AGENT.config import get_settings
+    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
+                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+    s = get_settings()
+    adapters = {
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+    }
+    data_dir.mkdir(parents=True, exist_ok=True)
+    store = EvidenceStore(data_dir)
+    audit = AuditLog(data_dir / "audit.jsonl")
+    bridge = PlatformBridge(adapter=adapters[platform], store=store,
+                            audit=audit, engagement_id=engagement_id,
+                            platform_name=_PLATFORM_NAMES[platform])
+    click.echo(f"Watching {platform}/{program} every {interval}s — Ctrl+C to stop")
+    while True:
+        changed = bridge.sync_report_statuses(program)
+        if changed:
+            for c in changed:
+                click.echo(f"  {c['platform_report_id']}: {c['status']} → {c['new_status']}")
+        time.sleep(interval)
+
+
+@main.command("run-auto")
+@click.option("--scope", "scope_path", required=True,
+              type=click.Path(exists=True, dir_okay=False))
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
+def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
+    """Run a fully autonomous engagement using EngagementBrain."""
+    from BUGBOUNTY_AGENT.agents.brain import EngagementBrain
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+    from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
+    import yaml
+    data_dir.mkdir(parents=True, exist_ok=True)
+    manifest = ScopeManifest(**yaml.safe_load(Path(scope_path).read_text()))
+    store = EvidenceStore(data_dir)
+    eng = store.create_engagement(manifest.name, scope_path)
+    audit = AuditLog(data_dir / "audit.jsonl")
+    brain = EngagementBrain(manifest=manifest, store=store, audit=audit,
+                            engagement_id=eng.id, data_dir=data_dir)
+    brain.run()
+    click.echo(f"Autonomous run complete. Engagement: {eng.id}")
 
 
 if __name__ == "__main__":
