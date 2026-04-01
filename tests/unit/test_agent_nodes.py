@@ -27,7 +27,7 @@ def test_exploit_agent_skips_when_poc_disabled(tmp_path: Path):
     _, exploit, _, _ = _make_agents(tmp_path)
     task = AgentTask(agent="exploit", tool="nuclei", target="example.com")
     result = exploit.run(task)
-    assert "skip" in result.lower() or isinstance(result, str)
+    assert result == "exploit_skip:poc_generation_disabled"
 
 def test_report_agent_runs(tmp_path: Path):
     _, _, report, _ = _make_agents(tmp_path)
