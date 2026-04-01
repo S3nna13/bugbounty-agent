@@ -50,17 +50,22 @@ class BugcrowdAdapter:
 
     def submit_report(self, title: str, description: str, severity: str,
                       program_handle: str, url: str) -> str:
-        import httpx
-        payload = {"data": {"type": "submission", "attributes": {
-            "title": title, "description": description, "severity": severity,
-            "vulnerability_url": url,
-        }, "relationships": {"program": {"data": {
-            "type": "program", "attributes": {"code": program_handle}
-        }}}}}
-        r = httpx.post(f"{_BASE}/submissions", json=payload,
-                       headers=self._headers(), timeout=30)
-        r.raise_for_status()
-        return r.json()["data"]["id"]
+        if not self._key:
+            raise ValueError("BUGCROWD_API_KEY not set")
+        try:
+            import httpx
+            payload = {"data": {"type": "submission", "attributes": {
+                "title": title, "description": description, "severity": severity,
+                "vulnerability_url": url,
+            }, "relationships": {"program": {"data": {
+                "type": "program", "attributes": {"code": program_handle}
+            }}}}}
+            r = httpx.post(f"{_BASE}/submissions", json=payload,
+                           headers=self._headers(), timeout=30)
+            r.raise_for_status()
+            return r.json()["data"]["id"]
+        except Exception as e:
+            raise RuntimeError(f"Bugcrowd submit failed: {e}") from e
 
     def get_report_status(self, report_id: str) -> ReportStatus:
         if not self._key:

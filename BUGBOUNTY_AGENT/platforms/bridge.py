@@ -10,11 +10,13 @@ _SEVERITY_MAP = {"critical": "critical", "high": "high", "medium": "medium",
 
 class PlatformBridge:
     def __init__(self, *, adapter: PlatformAdapter, store: EvidenceStore,
-                 audit: AuditLog, engagement_id: str) -> None:
+                 audit: AuditLog, engagement_id: str,
+                 platform_name: str = "unknown") -> None:
         self._adapter = adapter
         self._store = store
         self._audit = audit
         self._engagement_id = engagement_id
+        self._platform_name = platform_name
 
     def submit_finding(self, finding: FindingRecord, *,
                        program_handle: str, dry_run: bool = False) -> str | None:
@@ -37,7 +39,7 @@ class PlatformBridge:
         )
         self._store.add_platform_report(
             engagement_id=self._engagement_id, finding_id=finding.id,
-            platform="platform", program_handle=program_handle,
+            platform=self._platform_name, program_handle=program_handle,
             platform_report_id=report_id, status="pending",
         )
         self._audit.append("platform_submitted",

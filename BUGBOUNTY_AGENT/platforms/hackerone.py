@@ -43,16 +43,21 @@ class HackerOneAdapter:
 
     def submit_report(self, title: str, description: str, severity: str,
                       program_handle: str, url: str) -> str:
-        import httpx
-        payload = {"data": {"type": "report", "attributes": {
-            "title": title, "vulnerability_information": description,
-            "impact": description, "severity_rating": severity,
-        }, "relationships": {"program": {"data": {
-            "type": "program", "attributes": {"handle": program_handle}
-        }}}}}
-        r = httpx.post(f"{_BASE}/reports", json=payload, auth=self._auth(), timeout=30)
-        r.raise_for_status()
-        return r.json()["data"]["id"]
+        if not self._token:
+            raise ValueError("HACKERONE_API_TOKEN not set")
+        try:
+            import httpx
+            payload = {"data": {"type": "report", "attributes": {
+                "title": title, "vulnerability_information": description,
+                "impact": description, "severity_rating": severity,
+            }, "relationships": {"program": {"data": {
+                "type": "program", "attributes": {"handle": program_handle}
+            }}}}}
+            r = httpx.post(f"{_BASE}/reports", json=payload, auth=self._auth(), timeout=30)
+            r.raise_for_status()
+            return r.json()["data"]["id"]
+        except Exception as e:
+            raise RuntimeError(f"HackerOne submit failed: {e}") from e
 
     def get_report_status(self, report_id: str) -> ReportStatus:
         if not self._token:

@@ -51,18 +51,23 @@ class YesWeHackAdapter:
 
     def submit_report(self, title: str, description: str, severity: str,
                       program_handle: str, url: str) -> str:
-        import httpx
-        payload = {
-            "program": {"slug": program_handle},
-            "title": title,
-            "description": description,
-            "impact": description,
-            "endpoint": url,
-        }
-        r = httpx.post(f"{_BASE}/reports", json=payload,
-                       headers=self._headers(), timeout=30)
-        r.raise_for_status()
-        return str(r.json()["id"])
+        if not self._token:
+            raise ValueError("YESWEHACK_TOKEN not set")
+        try:
+            import httpx
+            payload = {
+                "program": {"slug": program_handle},
+                "title": title,
+                "description": description,
+                "impact": description,
+                "endpoint": url,
+            }
+            r = httpx.post(f"{_BASE}/reports", json=payload,
+                           headers=self._headers(), timeout=30)
+            r.raise_for_status()
+            return str(r.json()["id"])
+        except Exception as e:
+            raise RuntimeError(f"YesWeHack submit failed: {e}") from e
 
     def get_report_status(self, report_id: str) -> ReportStatus:
         if not self._token:
