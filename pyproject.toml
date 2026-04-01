@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bugbounty-agent"
-version = "0.1.0"
-description = "Policy-gated bug-bounty recon, scanning, and reporting (standalone CLI)"
+version = "3.0.0"
+description = "Policy-gated bug-bounty recon, scanning, reporting, and AI-assisted chat (standalone CLI)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -15,13 +15,50 @@ dependencies = [
     "langgraph>=0.2.0",
     "pydantic>=2.5.0",
     "pyyaml>=6.0",
+    "python-dotenv>=1.0.0",
+    "structlog>=24.1.0",
+    "tenacity>=8.3.0",
+    "pydantic-settings>=2.3.0",
+    "requests>=2.31.0",
 ]
 
 [project.optional-dependencies]
+chat = [
+    "anthropic>=0.28.0",
+    "rich>=13.7.0",
+    "prompt_toolkit>=3.0.43",
+]
+threat-intel = [
+    "shodan>=1.31.1",
+    "vt-py>=0.18.0",
+    "censys>=2.2.12",
+]
+network = [
+    "pyshark>=0.6.0",
+]
+ml = [
+    "transformers>=4.40.0",
+    "torch>=2.1.0",
+    "sentence-transformers>=2.7.0",
+    "chromadb>=0.5.0",
+]
 dev = [
     "pytest>=7.4.0",
-    "pytest-asyncio>=0.21.0",
+    "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
+    "pip-licenses>=4.0.0",
+]
+platforms = ["httpx>=0.27.0"]
+training = [
+    "huggingface_hub>=0.23.0",
+    "trl>=0.9.0",
+    "peft>=0.11.0",
+    "datasets>=2.19.0",
+    "ollama>=0.2.0",
+]
+v4 = ["bugbounty-agent[platforms,chat,training,ml,threat-intel]"]
+all = [
+    "bugbounty-agent[chat,threat-intel,network,ml]",
 ]
 
 [project.scripts]
@@ -34,3 +71,18 @@ include = ["BUGBOUNTY_AGENT*"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 filterwarnings = ["ignore::DeprecationWarning"]
+# Allow `pytest` without `pip install -e .` (repo root on sys.path during test runs).
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true

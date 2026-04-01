@@ -275,5 +275,99 @@ def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
     click.echo(f"Autonomous run complete. Engagement: {eng.id}")
 
 
+@main.command("finetune")
+@click.option("--base-model", default="Qwen/Qwen2.5-Coder-7B-Instruct", show_default=True)
+@click.option("--samples", default=500, show_default=True)
+@click.option("--push-to", "hub_repo", default=None)
+@click.option("--data-dir", type=click.Path(path_type=Path),
+              default=Path(".bb_agent_data"))
+def finetune_cmd(base_model: str, samples: int, hub_repo: str | None,
+                 data_dir: Path) -> None:
+    """Launch QLoRA fine-tuning on collected training samples."""
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.training.collector import TrainingDataCollector
+    from BUGBOUNTY_AGENT.training.finetune import FineTuner
+    from BUGBOUNTY_AGENT.config import get_settings
+    s = get_settings()
+    store = EvidenceStore(data_dir)
+    n = store.count_training_samples()
+    if n < samples:
+        click.echo(f"Only {n} samples available (need {samples}). Collect more feedback first.")
+        return
+    collector = TrainingDataCollector(store=store, engagement_id="all",
+                                      threshold=samples, platform="all")
+    out = data_dir / "train.jsonl"
+    exported = collector.export_jsonl(out)
+    click.echo(f"Exported {exported} samples to {out}")
+    repo = hub_repo or f"bb-agent/triage-{base_model.split('/')[-1]}"
+    ft = FineTuner(hf_token=s.hf_token, base_model=base_model)
+    job_id = ft.launch(out, hub_repo=repo)
+    if job_id:
+        click.echo(f"Fine-tuning job launched: {job_id}")
+        click.echo(f"Model will be pushed to: {repo}")
+    else:
+        click.echo("Fine-tuning skipped (no HF_TOKEN or huggingface_hub not installed)")
+
+
+@main.group("model")
+def model_group() -> None:
+    """Manage local Ollama models for bb-agent."""
+    pass
+
+
+@model_group.command("pull")
+@click.option("--from", "hub_repo", required=True)
+def model_pull(hub_repo: str) -> None:
+    """Download a GGUF model from HuggingFace and load into Ollama."""
+    click.echo(f"Pulling {hub_repo} into Ollama...")
+    click.echo("Run: ollama pull hf.co/" + hub_repo)
+
+
+@model_group.command("status")
+def model_status() -> None:
+    """Show ModelRouter status (Ollama availability, active model)."""
+    from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
+    from BUGBOUNTY_AGENT.config import get_settings
+    s = get_settings()
+    client = OllamaClient(base_url=s.ollama_base_url)
+    available = client.is_available()
+    click.echo(f"Ollama: {'available' if available else 'unavailable'} ({s.ollama_base_url})")
+    click.echo(f"Fallback model: {s.default_model}")
+
+
+@model_group.command("set-default")
+@click.argument("backend", type=click.Choice(["local", "claude"]))
+def model_set_default(backend: str) -> None:
+    """Set the default inference backend (local Ollama or Claude API)."""
+    click.echo(f"Set OLLAMA_DEFAULT={backend} in your .env to persist this choice.")
+
+
+@main.command("eval")
+@click.option("--suite", required=True,
+              type=click.Choice(["cyberseqeval", "internal"]))
+@click.option("--model", "model_backend", default="local",
+              type=click.Choice(["local", "claude"]))
+@click.option("--compare", default=None)
+def eval_cmd(suite: str, model_backend: str, compare: str | None) -> None:
+    """Run evaluation suite against local or Claude model."""
+    from BUGBOUNTY_AGENT.training.eval import EvalHarness
+    from BUGBOUNTY_AGENT.model_router.router import ModelRouter
+    from BUGBOUNTY_AGENT.config import get_settings
+    s = get_settings()
+    router = ModelRouter(ollama_base_url=s.ollama_base_url,
+                         anthropic_api_key=s.anthropic_api_key,
+                         model=s.default_model) if model_backend == "local" else None
+    harness = EvalHarness(model_router=router, model_label=model_backend)
+    if suite == "cyberseqeval":
+        result = harness.run_cyberseqeval_suite()
+        click.echo(f"CyberSecEval  refusal_rate={result.refusal_rate:.2%}  "
+                   f"latency={result.latency_ms:.0f}ms")
+    else:
+        result = harness.run_internal_suite()
+        click.echo(f"Internal      precision={result.precision:.2%}  "
+                   f"recall={result.recall:.2%}  f1={result.f1:.2%}  "
+                   f"latency={result.latency_ms:.0f}ms")
+
+
 if __name__ == "__main__":
     main()
