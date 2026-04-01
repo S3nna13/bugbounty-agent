@@ -15,3 +15,5 @@ def test_report_status_values():
     assert ReportStatus.NA.value == "na"
     assert ReportStatus.INFORMATIVE.value == "informative"
     assert ReportStatus.PENDING.value == "pending"
+    assert ReportStatus.TRIAGED.value == "triaged"
+    assert ReportStatus.RESOLVED.value == "resolved"
