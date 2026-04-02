@@ -13,6 +13,29 @@ logger = logging.getLogger(__name__)
 
 _VALID_SEVERITIES = {"info", "low", "medium", "high", "critical"}
 
+# Patterns commonly used to inject fake LLM responses into prompts
+_INJECTION_PATTERNS = [
+    re.compile(r"Confidence\s*\(\s*\d+\s*-\s*\d+\s*\)\s*:\s*\d+", re.IGNORECASE),
+    re.compile(r"^\s*\d{1,3}\s*$", re.MULTILINE),  # bare confidence number on its own line
+]
+
+
+def _sanitize_for_critic(text: str) -> str:
+    """Sanitize user-controlled text before interpolating into LLM prompts.
+
+    - Strips ASCII control characters (0x00-0x1F, 0x7F) including newlines.
+    - Redacts common prompt-injection patterns that could fake model output.
+    """
+    # Strip all C0 control characters (0x00-0x1F) and DEL (0x7F)
+    cleaned = re.sub(r"[\x00-\x1f\x7f]", " ", text)
+    # Collapse multiple spaces introduced by control-char removal
+    cleaned = re.sub(r"  +", " ", cleaned).strip()
+    # Redact injection patterns
+    for pattern in _INJECTION_PATTERNS:
+        cleaned = pattern.sub("[REDACTED]", cleaned)
+    return cleaned
+
+
 _GENERIC_TITLE_BLOCKLIST = {
     "finding", "vulnerability", "issue", "bug", "problem",
     "test", "todo", "fixme", "untitled", "n/a", "none",
@@ -113,8 +136,8 @@ def verify_finding(
                 "is a real, actionable security finding. Respond with ONLY a number "
                 "from 0 to 100 representing your confidence that this is a real "
                 "security vulnerability.\n\n"
-                f"Title: {f.title}\n"
-                f"Description: {f.description[:1000]}\n\n"
+                f"Title: {_sanitize_for_critic(f.title)}\n"
+                f"Description: {_sanitize_for_critic(f.description[:1000])}\n\n"
                 "Confidence (0-100):"
             )
             response = model_router.complete(llm_prompt, system="You are a security expert.")
