@@ -116,7 +116,7 @@ class EngagementBrain:
         for t in all_targets:
             if self._policy.allow_target_host(t).allowed:
                 in_scope_targets.add(t)
-        return in_scope_targets.issubset(scanned_targets) and len(findings) >= 0
+        return in_scope_targets.issubset(scanned_targets) and len(findings) > 0
 
     def _has_unrecoverable_error(self) -> bool:
         """Returns True if the last iteration had only failures or the policy kill switch is active."""

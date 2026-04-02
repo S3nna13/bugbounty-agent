@@ -43,8 +43,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         urls = ctx.data_dir / "urls.txt"
         if not urls.exists():
             steps.append("nuclei_skip:no_urls")
-            state["steps"] = steps
-            return state
+            return {"steps": steps}
         opts = nuclei_effective_options(manifest, ctx.approve_active_scan)
         for n in opts.notes:
             steps.append(f"nuclei_note:{n}")
@@ -69,8 +68,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         wd = ctx.data_dir / "nuclei"
         wd.mkdir(parents=True, exist_ok=True)
         if not guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "nuclei", steps):
-            state["steps"] = steps
-            return state
+            return {"steps": steps}
         rl = _rate_limit_int(manifest)
         nt = list(manifest.nuclei_tags_allowlist) if manifest.nuclei_tags_allowlist else []
         if manifest.engagement_profile == "api":
@@ -129,7 +127,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             wd_sqli = ctx.data_dir / "sqlmap"
             wd_sqli.mkdir(parents=True, exist_ok=True)
             try:
-                sr = run_sqlmap(urls, wd_sqli, level=manifest.sqli_level, risk=manifest.sqli_level)
+                sr = run_sqlmap(urls, wd_sqli, level=manifest.sqli_level, risk=manifest.sqli_risk)
                 ctx.store.add_tool_run(
                     ctx.engagement_id, "sqlmap",
                     " ".join(sr.argv)[:500],
@@ -160,8 +158,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     steps.append(f"graphql_cop_skip:{e}")
                     break
 
-        state["steps"] = steps
-        return state
+        return {"steps": steps}
 
     return _node
 
@@ -177,8 +174,7 @@ def make_dynamic_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         urls = ctx.data_dir / "urls.txt"
         if not urls.exists():
             steps.append("zap_skip:no_urls")
-            state["steps"] = steps
-            return state
+            return {"steps": steps}
         first = ""
         for line in urls.read_text(encoding="utf-8", errors="replace").splitlines():
             line = line.strip()
@@ -187,11 +183,9 @@ def make_dynamic_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                 break
         if not first:
             steps.append("zap_skip:no_http_url")
-            state["steps"] = steps
-            return state
+            return {"steps": steps}
         if not guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "zap", steps):
-            state["steps"] = steps
-            return state
+            return {"steps": steps}
         wd = ctx.data_dir / "zap"
         wd.mkdir(parents=True, exist_ok=True)
         try:
@@ -211,7 +205,6 @@ def make_dynamic_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             steps.append("zap_ok" if r.exit_code == 0 else f"zap_exit:{r.exit_code}")
         except OSError as e:
             steps.append(f"zap_skip:{e}")
-        state["steps"] = steps
-        return state
+        return {"steps": steps}
 
     return _node

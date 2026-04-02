@@ -25,15 +25,15 @@ def make_report_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         try:
             from BUGBOUNTY_AGENT.ml.triage import enrich_finding_with_ml
             findings = [enrich_finding_with_ml(f) for f in findings]
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("ML enrichment failed: %s", e, exc_info=True)
 
         # Deduplication — exact hash first, then semantic if sentence-transformers installed
         try:
             from BUGBOUNTY_AGENT.ml.dedup import deduplicate_findings
             findings = deduplicate_findings(findings)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Deduplication failed: %s", e, exc_info=True)
 
         # Optional threat intel enrichment (requires manifest flags + API keys)
         if ctx.manifest.threat_intel_enabled:
@@ -45,8 +45,8 @@ def make_report_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                         enrich_finding(f, ctx.policy, ctx.audit, ctx.engagement_id)
                     )
                 findings = enriched
-            except Exception:
-                pass  # Never fail report generation due to threat intel errors
+            except Exception as e:
+                logger.warning("Threat intel enrichment failed: %s", e, exc_info=True)
 
         # CVE intelligence enrichment (NVD + EPSS + CISA KEV)
         if ctx.manifest.nvd_enabled or ctx.manifest.epss_enabled or ctx.manifest.kev_enabled:
@@ -58,15 +58,15 @@ def make_report_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     nvd_enabled=ctx.manifest.nvd_enabled,
                 )
                 findings = intel_engine.bulk_enrich(findings)
-            except Exception:
-                pass  # Never fail report generation due to intel errors
+            except Exception as e:
+                logger.warning("CVE intel enrichment failed: %s", e, exc_info=True)
 
         for f in findings:
             ctx.store.add_finding(f)
         report_p = ctx.data_dir / "report.md"
         render_report(ctx.manifest.name, ctx.store.list_findings(ctx.engagement_id), report_p)
         _audit(ctx, "report_written", {"path": str(report_p)})
-        state["report_path"] = str(report_p)
-        return state
+        steps = list(state.get("steps") or [])
+        return {"steps": steps, "report_path": str(report_p)}
 
     return _node

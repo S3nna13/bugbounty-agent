@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import types
 from collections.abc import Callable
@@ -46,7 +47,7 @@ def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             if not d.allowed:
                 steps.append(f"skip_domain_policy:{domain}:{d.reason}")
                 continue
-            wd = ctx.data_dir / "recon" / domain.replace(".", "_")
+            wd = ctx.data_dir / "recon" / re.sub(r"[^a-zA-Z0-9_-]", "_", domain)
             wd.mkdir(parents=True, exist_ok=True)
             if not guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "subfinder", steps):
                 continue
@@ -98,10 +99,20 @@ def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                         # Append to domain-namespaced file to avoid overwrite race
                         domain_urls = ctx.data_dir / f"urls_{domain.replace('.', '_')}.txt"
                         domain_urls.write_bytes(out_urls.read_bytes())
-                        # Also append to merged urls.txt (not overwrite)
+                        # Append to merged urls.txt and deduplicate
                         merged = ctx.data_dir / "urls.txt"
                         with open(merged, "a", encoding="utf-8") as fh:
                             fh.write(out_urls.read_text(encoding="utf-8", errors="replace"))
+                        # Deduplicate while preserving order
+                        existing = merged.read_text(encoding="utf-8", errors="replace").splitlines()
+                        seen: set[str] = set()
+                        deduped: list[str] = []
+                        for u in existing:
+                            u_stripped = u.strip()
+                            if u_stripped and u_stripped not in seen:
+                                seen.add(u_stripped)
+                                deduped.append(u_stripped)
+                        merged.write_text("\n".join(deduped) + "\n" if deduped else "", encoding="utf-8")
 
                     # dnsx — resolve DNS records, detect subdomain takeover candidates
                     if guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "dnsx", steps):

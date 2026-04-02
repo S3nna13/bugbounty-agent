@@ -42,7 +42,7 @@ def parse_dnsx_jsonl(path: Path, engagement_id: str) -> list[FindingRecord]:
         for cname in cnames:
             cname_lower = cname.lower().rstrip(".")
             for provider in _DANGLING_PROVIDERS:
-                if cname_lower.endswith(provider):
+                if cname_lower == provider or cname_lower.endswith("." + provider):
                     fid = str(uuid.uuid4())
                     out.append(
                         FindingRecord(
