@@ -1,14 +1,49 @@
 from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
 from typing import Any
+
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformAdapter, ReportStatus
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 
+logger = logging.getLogger(__name__)
+
 _SEVERITY_MAP = {"critical": "critical", "high": "high", "medium": "medium",
                   "low": "low", "info": "informational"}
 
+
+def _finding_hash(finding: FindingRecord) -> str:
+    """Compute a SHA-256 content hash for duplicate detection."""
+    content = f"{finding.title}:{finding.target}:{finding.severity}"
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+async def _retry_with_backoff(coro_func, *args, max_attempts: int = 3,
+                               base_delay: float = 1.0, **kwargs):
+    """Retry an async callable with exponential backoff."""
+    last_exc: Exception | None = None
+    for attempt in range(max_attempts):
+        try:
+            return await coro_func(*args, **kwargs)
+        except Exception as exc:
+            last_exc = exc
+            if attempt < max_attempts - 1:
+                delay = base_delay * (2 ** attempt)
+                logger.warning(
+                    "Retry %d/%d after error: %s (backoff %.1fs)",
+                    attempt + 1, max_attempts, exc, delay,
+                )
+                await asyncio.sleep(delay)
+    raise last_exc  # type: ignore[misc]
+
+
 class PlatformBridge:
+    _sem = asyncio.Semaphore(5)
+
     def __init__(self, *, adapter: PlatformAdapter, store: EvidenceStore,
                  audit: AuditLog, engagement_id: str,
                  platform_name: str = "unknown") -> None:
@@ -20,7 +55,13 @@ class PlatformBridge:
 
     def submit_finding(self, finding: FindingRecord, *,
                        program_handle: str, dry_run: bool = False) -> str | None:
-        existing = self._adapter.list_reports(program_handle)
+        try:
+            existing = self._adapter.list_reports(program_handle)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to list reports for duplicate check: {exc}"
+            ) from exc
+
         if self._is_duplicate(finding, existing):
             self._audit.append("platform_submit_skipped_duplicate",
                                {"finding_id": finding.id, "engagement_id": self._engagement_id})
@@ -48,8 +89,13 @@ class PlatformBridge:
         return report_id
 
     def _is_duplicate(self, finding: FindingRecord, existing: list) -> bool:
+        """Check for duplicates using content-hash matching."""
+        finding_h = _finding_hash(finding)
         for r in existing:
-            if r.title.lower().strip() == finding.title.lower().strip():
+            # Build a comparable hash from the existing report fields
+            existing_content = f"{r.title}:{getattr(r, 'target', '')}:{r.severity}"
+            existing_h = hashlib.sha256(existing_content.encode("utf-8")).hexdigest()
+            if existing_h == finding_h:
                 return True
         return False
 
@@ -68,3 +114,34 @@ class PlatformBridge:
                                     "old": r["status"], "new": new_status.value,
                                     "engagement_id": self._engagement_id})
         return changed
+
+    async def async_submit_finding(self, finding: FindingRecord, *,
+                                    program_handle: str, dry_run: bool = False) -> str | None:
+        """Rate-limited async submission with retry and backoff."""
+        async with self._sem:
+            return await _retry_with_backoff(
+                self._async_submit_inner,
+                finding, program_handle=program_handle, dry_run=dry_run,
+            )
+
+    async def _async_submit_inner(self, finding: FindingRecord, *,
+                                   program_handle: str, dry_run: bool = False) -> str | None:
+        """Inner async submit — delegates to synchronous submit_finding."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, lambda: self.submit_finding(finding, program_handle=program_handle, dry_run=dry_run)
+        )
+
+    async def async_sync_report_statuses(self, program_handle: str) -> list[dict]:
+        """Rate-limited async status sync with retry and backoff."""
+        async with self._sem:
+            return await _retry_with_backoff(
+                self._async_sync_inner,
+                program_handle,
+            )
+
+    async def _async_sync_inner(self, program_handle: str) -> list[dict]:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, lambda: self.sync_report_statuses(program_handle)
+        )

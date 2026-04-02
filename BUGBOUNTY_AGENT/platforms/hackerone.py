@@ -1,6 +1,11 @@
 from __future__ import annotations
+
+import logging
 from typing import Any
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+
+logger = logging.getLogger(__name__)
 
 _STATE_MAP = {
     "new": ReportStatus.PENDING, "triaged": ReportStatus.TRIAGED,
@@ -9,13 +14,46 @@ _STATE_MAP = {
 }
 _BASE = "https://api.hackerone.com/v1"
 
+
+def _severity_to_h1(severity: str) -> str:
+    """Map internal severity to HackerOne severity_rating."""
+    mapping = {
+        "critical": "critical", "high": "high", "medium": "medium",
+        "low": "low", "info": "none", "informational": "none",
+    }
+    return mapping.get(severity.lower(), "none")
+
+
 class HackerOneAdapter:
     def __init__(self, api_token: str = "", username: str = "user") -> None:
         self._token = api_token
         self._user = username
+        self._program_id_cache: dict[str, str] = {}
 
     def _auth(self) -> tuple[str, str]:
         return (self._user, self._token)
+
+    def _get_program_id(self, handle: str) -> str:
+        """Fetch numeric program ID from HackerOne API using the program handle."""
+        if handle in self._program_id_cache:
+            return self._program_id_cache[handle]
+        import httpx
+        r = httpx.get(
+            f"{_BASE}/programs",
+            params={"filter[handle]": handle},
+            auth=self._auth(),
+            timeout=30,
+        )
+        if r.status_code < 200 or r.status_code >= 300:
+            raise RuntimeError(
+                f"HackerOne program lookup failed (HTTP {r.status_code}): {r.text}"
+            )
+        data = r.json().get("data", [])
+        if not data:
+            raise ValueError(f"No HackerOne program found for handle: {handle}")
+        program_id = str(data[0]["id"])
+        self._program_id_cache[handle] = program_id
+        return program_id
 
     def list_reports(self, program_handle: str) -> list[PlatformReport]:
         if not self._token:
@@ -25,7 +63,10 @@ class HackerOneAdapter:
             r = httpx.get(f"{_BASE}/reports",
                           params={"filter[program][]": program_handle, "page[size]": 100},
                           auth=self._auth(), timeout=30)
-            r.raise_for_status()
+            if r.status_code < 200 or r.status_code >= 300:
+                raise RuntimeError(
+                    f"HackerOne list_reports failed (HTTP {r.status_code}): {r.text}"
+                )
             out = []
             for item in r.json().get("data", []):
                 attrs = item.get("attributes", {})
@@ -45,19 +86,33 @@ class HackerOneAdapter:
                       program_handle: str, url: str) -> str:
         if not self._token:
             raise ValueError("HACKERONE_API_TOKEN not set")
-        try:
-            import httpx
-            payload = {"data": {"type": "report", "attributes": {
-                "title": title, "vulnerability_information": description,
-                "impact": description, "severity_rating": severity,
-            }, "relationships": {"program": {"data": {
-                "type": "program", "attributes": {"handle": program_handle}
-            }}}}}
-            r = httpx.post(f"{_BASE}/reports", json=payload, auth=self._auth(), timeout=30)
-            r.raise_for_status()
-            return r.json()["data"]["id"]
-        except Exception as e:
-            raise RuntimeError(f"HackerOne submit failed: {e}") from e
+        import httpx
+        program_id = self._get_program_id(program_handle)
+        payload = {
+            "data": {
+                "type": "report",
+                "attributes": {
+                    "title": title,
+                    "vulnerability_information": description,
+                    "severity_rating": _severity_to_h1(severity),
+                    "impact": description,
+                },
+                "relationships": {
+                    "program": {
+                        "data": {
+                            "type": "program",
+                            "id": str(program_id),
+                        }
+                    }
+                },
+            }
+        }
+        r = httpx.post(f"{_BASE}/reports", json=payload, auth=self._auth(), timeout=30)
+        if r.status_code < 200 or r.status_code >= 300:
+            raise RuntimeError(
+                f"HackerOne submit failed (HTTP {r.status_code}): {r.text}"
+            )
+        return r.json()["data"]["id"]
 
     def get_report_status(self, report_id: str) -> ReportStatus:
         if not self._token:
