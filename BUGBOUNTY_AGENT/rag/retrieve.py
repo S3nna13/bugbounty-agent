@@ -16,6 +16,31 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+_SYNONYM_MAP: dict[str, list[str]] = {
+    "sqli": ["sql injection"],
+    "xss": ["cross-site scripting", "cross site scripting"],
+    "ssrf": ["server-side request forgery", "server side request forgery"],
+    "idor": ["insecure direct object reference"],
+    "rce": ["remote code execution"],
+    "lfi": ["local file inclusion"],
+    "rfi": ["remote file inclusion"],
+    "csrf": ["cross-site request forgery"],
+    "xxe": ["xml external entity"],
+    "ssti": ["server-side template injection"],
+    "deserialization": ["insecure deserialization", "unsafe deserialization"],
+}
+
+
+def _expand_query(query: str) -> str:
+    """Expand abbreviations in query using synonym map."""
+    words = query.lower().split()
+    expanded = list(words)
+    for word in words:
+        if word in _SYNONYM_MAP:
+            expanded.extend(_SYNONYM_MAP[word])
+    return " ".join(expanded)
+
+
 _CHROMA_CLIENT: Any = None
 _CHROMA_COLLECTION: Any = None
 _INDEX_BUILT = False
@@ -193,6 +218,7 @@ def retrieve(
         embed_model: Override the default embedding model name.
         similarity_threshold: Minimum cosine similarity to include a result (0.0-1.0).
     """
+    query = _expand_query(query)
     result = _chroma_retrieve(
         query, top_k, embed_model=embed_model, similarity_threshold=similarity_threshold
     )

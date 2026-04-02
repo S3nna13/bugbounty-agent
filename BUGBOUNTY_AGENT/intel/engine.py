@@ -8,6 +8,7 @@ from BUGBOUNTY_AGENT.evidence.models import FindingRecord
 from BUGBOUNTY_AGENT.logging import get_logger
 from BUGBOUNTY_AGENT.intel.kev import KEVCatalog, load_kev_catalog
 from BUGBOUNTY_AGENT.intel.epss import get_epss_scores_batch
+from BUGBOUNTY_AGENT.intel.nvd import NVDClient
 
 log = get_logger(__name__)
 _CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
@@ -32,6 +33,7 @@ class CVEIntelEngine:
         finding: FindingRecord,
         kev_catalog: KEVCatalog | None = None,
         epss_scores: dict[str, float] | None = None,
+        nvd_data: dict[str, dict] | None = None,
     ) -> FindingRecord:
         """Extract CVE IDs from finding description, enrich with intel sources."""
         cve_ids = list({m.upper() for m in _CVE_RE.findall(finding.description)})
@@ -69,6 +71,28 @@ class CVEIntelEngine:
             except Exception as exc:
                 log.warning("intel_enrichment_failed finding=%s: %s", finding.id, exc)
 
+        if self.nvd_enabled:
+            try:
+                if nvd_data is not None:
+                    nvd_results = {c: nvd_data[c] for c in cve_ids if c in nvd_data}
+                else:
+                    client = NVDClient()
+                    nvd_results = client.fetch_cves_batch(cve_ids)
+                intel["nvd"] = nvd_results
+                # Use NVD CVSS score for severity upgrade if available
+                for cve_id, cve_data in nvd_results.items():
+                    score = cve_data.get("cvss_v31_score")
+                    if score is not None and score >= 9.0:
+                        finding = finding.model_copy(
+                            update={"severity_guess": _max_severity(finding.severity_guess, "critical")}
+                        )
+                    elif score is not None and score >= 7.0:
+                        finding = finding.model_copy(
+                            update={"severity_guess": _max_severity(finding.severity_guess, "high")}
+                        )
+            except Exception as exc:
+                log.warning("intel_enrichment_failed finding=%s: %s", finding.id, exc)
+
         raw = {**finding.raw, "cve_intel": intel}
         return finding.model_copy(update={"raw": raw})
 
@@ -96,7 +120,27 @@ class CVEIntelEngine:
                 except Exception as exc:
                     log.warning("epss_batch_fetch_failed: %s", exc)
 
+        # Pre-fetch NVD data for all CVEs in one pass
+        nvd_data: dict[str, dict] = {}
+        if self.nvd_enabled:
+            all_cve_ids_nvd: list[str] = []
+            for f in findings:
+                all_cve_ids_nvd.extend(
+                    m.upper() for m in _CVE_RE.findall(f.description)
+                )
+            unique_nvd_cves = list(set(all_cve_ids_nvd))
+            if unique_nvd_cves:
+                try:
+                    nvd_data = NVDClient().fetch_cves_batch(unique_nvd_cves)
+                except Exception as exc:
+                    log.warning("nvd_batch_fetch_failed: %s", exc)
+
         return [
-            self.enrich_finding(f, kev_catalog=kev_catalog, epss_scores=epss_scores)
+            self.enrich_finding(
+                f,
+                kev_catalog=kev_catalog,
+                epss_scores=epss_scores,
+                nvd_data=nvd_data,
+            )
             for f in findings
         ]
