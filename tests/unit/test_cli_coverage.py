@@ -229,7 +229,7 @@ def test_submit_cmd_with_exception(runner, tmp_path):
             "--data-dir", str(tmp_path),
         ])
     assert result.exit_code == 0
-    assert "skipped 1" in result.output
+    assert "errors 1" in result.output
 
 
 # ------------------------------------------------------------------

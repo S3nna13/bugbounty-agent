@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import click
@@ -10,6 +11,30 @@ from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.orchestrator.graph import run_graph
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
+
+logger = logging.getLogger(__name__)
+
+_PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
+                   "intigriti": "intigriti", "yeswehack": "yeswehack"}
+
+
+def _build_platform_adapters(settings: object) -> dict:
+    """Build platform adapter instances from settings (M22: single factory)."""
+    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
+    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
+
+    s = settings
+    return {
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),  # type: ignore[attr-defined]
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),  # type: ignore[attr-defined]
+        "intigriti": IntigritiAdapter(
+            client_id=getattr(s, "intigriti_client_id", ""),
+            client_secret=s.intigriti_client_secret.get_secret_value(),  # type: ignore[attr-defined]
+        ),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),  # type: ignore[attr-defined]
+    }
 
 
 @click.group()
@@ -179,17 +204,8 @@ def chat_cmd(
 def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
     """Pull live program scope from a bug bounty platform."""
     from BUGBOUNTY_AGENT.config import get_settings
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
-    }
+    adapters = _build_platform_adapters(s)
     scope_data = adapters[platform].sync_scope(program)  # type: ignore[attr-defined]
     click.echo(f"Synced scope from {platform}/{program}: {scope_data}")
 
@@ -207,20 +223,10 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
     from BUGBOUNTY_AGENT.config import get_settings
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
-    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
-                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
-    }
+    adapters = _build_platform_adapters(s)
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
@@ -228,7 +234,7 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
                             audit=audit, engagement_id=engagement_id,
                             platform_name=_PLATFORM_NAMES[platform])
     findings = store.list_findings(engagement_id)
-    submitted, skipped = 0, 0
+    submitted, skipped, errors = 0, 0, 0
     for f in findings:
         try:
             rid = bridge.submit_finding(f, program_handle=program, dry_run=dry_run)
@@ -236,10 +242,13 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
                 submitted += 1
             else:
                 skipped += 1
-        except Exception:
-            skipped += 1
+        except Exception as exc:
+            errors += 1
+            logger.error("submit_cmd error for finding %s: %s", getattr(f, "id", "?"), exc)
     label = "[DRY RUN] " if dry_run else ""
-    click.echo(f"{label}Submitted {submitted}, skipped {skipped} (duplicates/dry-run/errors)")
+    click.echo(
+        f"{label}Submitted {submitted}, skipped {skipped} (duplicates/dry-run), errors {errors}"
+    )
 
 
 @main.command("watch")
@@ -257,20 +266,10 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
     from BUGBOUNTY_AGENT.config import get_settings
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
-    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
-                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
-    }
+    adapters = _build_platform_adapters(s)
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
@@ -279,10 +278,23 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
                             platform_name=_PLATFORM_NAMES[platform])
     click.echo(f"Watching {platform}/{program} every {interval}s — Ctrl+C to stop")
     while True:
-        changed = bridge.sync_report_statuses(program)
-        if changed:
-            for c in changed:
-                click.echo(f"  {c['platform_report_id']}: {c['status']} → {c['new_status']}")
+        try:
+            time.sleep(1)  # H26: rate-limit spacing between API calls
+            changed = bridge.sync_report_statuses(program)
+            if changed:
+                for c in changed:
+                    click.echo(f"  {c['platform_report_id']}: {c['status']} \u2192 {c['new_status']}")
+        except Exception as exc:
+            # H26: handle HTTP 429 by respecting Retry-After header
+            retry_after = getattr(exc, "response", None)
+            if retry_after is not None:
+                retry_after = getattr(retry_after, "headers", {}).get("Retry-After")
+            if retry_after:
+                wait = int(retry_after)
+                logger.warning("Rate limited (429), waiting %ds", wait)
+                time.sleep(wait)
+                continue
+            logger.warning("watch_cmd poll error: %s", exc)
         time.sleep(interval)
 
 

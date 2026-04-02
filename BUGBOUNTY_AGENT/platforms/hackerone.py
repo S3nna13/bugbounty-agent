@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+import httpx
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,6 @@ class HackerOneAdapter:
         """Fetch numeric program ID from HackerOne API using the program handle."""
         if handle in self._program_id_cache:
             return self._program_id_cache[handle]
-        import httpx
         r = httpx.get(
             f"{_BASE}/programs",
             params={"filter[handle]": handle},
@@ -58,7 +59,6 @@ class HackerOneAdapter:
         if not self._token:
             return []
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/reports",
                           params={"filter[program][]": program_handle, "page[size]": 100},
                           auth=self._auth(), timeout=30)
@@ -78,14 +78,14 @@ class HackerOneAdapter:
                     program_handle=program_handle, platform="hackerone",
                 ))
             return out
-        except Exception:
+        except Exception as exc:
+            logger.warning("hackerone list_reports failed: %s", exc)
             return []
 
     def submit_report(self, title: str, description: str, severity: str,
                       program_handle: str, url: str) -> str:
         if not self._token:
             raise ValueError("HACKERONE_API_TOKEN not set")
-        import httpx
         program_id = self._get_program_id(program_handle)
         payload = {
             "data": {
@@ -117,34 +117,33 @@ class HackerOneAdapter:
         if not self._token:
             return ReportStatus.PENDING
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/reports/{report_id}", auth=self._auth(), timeout=30)
             r.raise_for_status()
             state = r.json()["data"]["attributes"].get("state", "new")
             return _STATE_MAP.get(state, ReportStatus.PENDING)
-        except Exception:
+        except Exception as exc:
+            logger.warning("hackerone get_report_status failed for %s: %s", report_id, exc)
             return ReportStatus.PENDING
 
     def sync_scope(self, program_handle: str) -> dict:
         if not self._token:
             return {}
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           auth=self._auth(), timeout=30)
             r.raise_for_status()
             return r.json().get("data", {})
-        except Exception:
+        except Exception as exc:
+            logger.warning("hackerone sync_scope failed for %s: %s", program_handle, exc)
             return {}
 
     def add_comment(self, report_id: str, comment: str) -> None:
         if not self._token:
             return
         try:
-            import httpx
             httpx.post(f"{_BASE}/reports/{report_id}/activities",
                        json={"data": {"type": "activity-comment",
                                       "attributes": {"message": comment}}},
                        auth=self._auth(), timeout=30)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("hackerone add_comment failed for %s: %s", report_id, exc)

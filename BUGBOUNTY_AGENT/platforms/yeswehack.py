@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+import httpx
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+
+logger = logging.getLogger(__name__)
 
 _STATE_MAP = {
     "pending": ReportStatus.PENDING,
@@ -29,7 +34,6 @@ class YesWeHackAdapter:
         if not self._token:
             return []
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/reports",
                           params={"program": program_handle, "page": 1, "nb_results_per_page": 100},
                           headers=self._headers(), timeout=30)
@@ -48,7 +52,8 @@ class YesWeHackAdapter:
                     platform="yeswehack",
                 ))
             return out
-        except Exception:
+        except Exception as exc:
+            logger.warning("yeswehack list_reports failed: %s", exc)
             return []
 
     def submit_report(self, title: str, description: str, severity: str,
@@ -56,7 +61,6 @@ class YesWeHackAdapter:
         if not self._token:
             raise ValueError("YESWEHACK_TOKEN not set")
         try:
-            import httpx
             payload = {
                 "program": {"slug": program_handle},
                 "title": title,
@@ -75,34 +79,33 @@ class YesWeHackAdapter:
         if not self._token:
             return ReportStatus.PENDING
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/reports/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             state = r.json().get("status", {}).get("workflow_state", "pending")
             return _STATE_MAP.get(state, ReportStatus.PENDING)
-        except Exception:
+        except Exception as exc:
+            logger.warning("yeswehack get_report_status failed for %s: %s", report_id, exc)
             return ReportStatus.PENDING
 
     def sync_scope(self, program_handle: str) -> dict[str, Any]:
         if not self._token:
             return {}
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             return r.json()
-        except Exception:
+        except Exception as exc:
+            logger.warning("yeswehack sync_scope failed for %s: %s", program_handle, exc)
             return {}
 
     def add_comment(self, report_id: str, comment: str) -> None:
         if not self._token:
             return
         try:
-            import httpx
             httpx.post(f"{_BASE}/reports/{report_id}/comments",
                        json={"message": comment},
                        headers=self._headers(), timeout=30)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("yeswehack add_comment failed for %s: %s", report_id, exc)

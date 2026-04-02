@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+import httpx
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+
+logger = logging.getLogger(__name__)
 
 _STATE_MAP = {
     "new": ReportStatus.PENDING,
@@ -28,7 +33,6 @@ class BugcrowdAdapter:
         if not self._key:
             return []
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/submissions",
                           params={"program": program_handle, "page[limit]": 100},
                           headers=self._headers(), timeout=30)
@@ -47,7 +51,8 @@ class BugcrowdAdapter:
                     platform="bugcrowd",
                 ))
             return out
-        except Exception:
+        except Exception as exc:
+            logger.warning("bugcrowd list_reports failed: %s", exc)
             return []
 
     def submit_report(self, title: str, description: str, severity: str,
@@ -55,7 +60,6 @@ class BugcrowdAdapter:
         if not self._key:
             raise ValueError("BUGCROWD_API_KEY not set")
         try:
-            import httpx
             payload = {"data": {"type": "submission", "attributes": {
                 "title": title, "description": description, "severity": severity,
                 "vulnerability_url": url,
@@ -73,35 +77,34 @@ class BugcrowdAdapter:
         if not self._key:
             return ReportStatus.PENDING
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/submissions/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             state = r.json()["data"]["attributes"].get("state", "new")
             return _STATE_MAP.get(state, ReportStatus.PENDING)
-        except Exception:
+        except Exception as exc:
+            logger.warning("bugcrowd get_report_status failed for %s: %s", report_id, exc)
             return ReportStatus.PENDING
 
     def sync_scope(self, program_handle: str) -> dict[str, Any]:
         if not self._key:
             return {}
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             return r.json().get("data", {})
-        except Exception:
+        except Exception as exc:
+            logger.warning("bugcrowd sync_scope failed for %s: %s", program_handle, exc)
             return {}
 
     def add_comment(self, report_id: str, comment: str) -> None:
         if not self._key:
             return
         try:
-            import httpx
             httpx.post(f"{_BASE}/submissions/{report_id}/comments",
                        json={"data": {"type": "comment",
                                       "attributes": {"body": comment}}},
                        headers=self._headers(), timeout=30)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("bugcrowd add_comment failed for %s: %s", report_id, exc)

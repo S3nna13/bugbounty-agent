@@ -11,6 +11,7 @@ Usage:
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 try:
@@ -35,7 +36,7 @@ try:
         # Threat intelligence APIs
         shodan_api_key: SecretStr = Field(default=SecretStr(""), description="Shodan API key")
         vt_api_key: SecretStr = Field(default=SecretStr(""), description="VirusTotal API key")
-        censys_api_id: str = Field(default="", description="Censys API ID")
+        censys_api_id: SecretStr = Field(default=SecretStr(""), description="Censys API ID")
         censys_api_secret: SecretStr = Field(default=SecretStr(""), description="Censys API secret")
         abuseipdb_api_key: SecretStr = Field(default=SecretStr(""), description="AbuseIPDB API key")
 
@@ -68,6 +69,7 @@ try:
         # Bug bounty platform API tokens
         hackerone_api_token: SecretStr = Field(default=SecretStr(""), description="HackerOne API token")
         bugcrowd_api_key: SecretStr = Field(default=SecretStr(""), description="Bugcrowd API key")
+        intigriti_client_id: str = Field(default="", description="Intigriti OAuth client ID")
         intigriti_client_secret: SecretStr = Field(default=SecretStr(""), description="Intigriti client secret")
         yeswehack_token: SecretStr = Field(default=SecretStr(""), description="YesWeHack token")
 
@@ -118,8 +120,9 @@ except ImportError:
         """Fallback settings using os.environ directly."""
 
         _SECRET_FIELDS = frozenset({
-            "anthropic_api_key", "shodan_api_key", "vt_api_key", "censys_api_secret",
-            "abuseipdb_api_key", "zap_api_key", "hackerone_api_token", "bugcrowd_api_key",
+            "anthropic_api_key", "shodan_api_key", "vt_api_key", "censys_api_id",
+            "censys_api_secret", "abuseipdb_api_key", "zap_api_key",
+            "hackerone_api_token", "bugcrowd_api_key",
             "intigriti_client_secret", "yeswehack_token", "hf_token",
         })
 
@@ -128,7 +131,7 @@ except ImportError:
             self.default_model = os.environ.get("DEFAULT_MODEL", "claude-opus-4-6")
             self.shodan_api_key = _FallbackSecret(os.environ.get("SHODAN_API_KEY", ""))
             self.vt_api_key = _FallbackSecret(os.environ.get("VT_API_KEY", ""))
-            self.censys_api_id = os.environ.get("CENSYS_API_ID", "")
+            self.censys_api_id = _FallbackSecret(os.environ.get("CENSYS_API_ID", ""))
             self.censys_api_secret = _FallbackSecret(os.environ.get("CENSYS_API_SECRET", ""))
             self.abuseipdb_api_key = _FallbackSecret(os.environ.get("ABUSEIPDB_API_KEY", ""))
             self.zap_proxy = os.environ.get("ZAP_PROXY", "")
@@ -140,6 +143,7 @@ except ImportError:
             self.log_format = os.environ.get("LOG_FORMAT", "console")
             self.hackerone_api_token = _FallbackSecret(os.environ.get("HACKERONE_API_TOKEN", ""))
             self.bugcrowd_api_key = _FallbackSecret(os.environ.get("BUGCROWD_API_KEY", ""))
+            self.intigriti_client_id = os.environ.get("INTIGRITI_CLIENT_ID", "")
             self.intigriti_client_secret = _FallbackSecret(os.environ.get("INTIGRITI_CLIENT_SECRET", ""))
             self.yeswehack_token = _FallbackSecret(os.environ.get("YESWEHACK_TOKEN", ""))
             self.metrics_port = int(os.environ.get("METRICS_PORT", "9090"))
@@ -164,17 +168,22 @@ except ImportError:
 
 
 _settings: Settings | None = None
+_settings_lock = threading.Lock()
 
 
 def get_settings() -> Settings:
-    """Return the singleton Settings instance (lazy initialization)."""
+    """Return the singleton Settings instance (lazy initialization, thread-safe)."""
     global _settings
-    if _settings is None:
-        _settings = Settings()
-    return _settings
+    if _settings is not None:
+        return _settings
+    with _settings_lock:
+        if _settings is None:
+            _settings = Settings()
+        return _settings
 
 
 def reset_settings() -> None:
     """Reset the singleton — used in tests to pick up new env vars."""
     global _settings
-    _settings = None
+    with _settings_lock:
+        _settings = None
