@@ -40,16 +40,12 @@ class ScopeManifest(BaseModel):
     )
     allow_tools: list[str] = Field(
         default_factory=lambda: [
-            "subfinder",
-            "httpx",
-            "dnsx",
-            "katana",
-            "naabu",
-            "nuclei",
-            "semgrep",
-            "trivy",
-            "gitleaks",
-            "zap",
+            "subfinder", "httpx", "dnsx", "katana", "naabu", "nuclei",
+            "semgrep", "trivy", "gitleaks", "zap",
+            # v5 recon additions
+            "gau", "arjun", "gowitness",
+            # v5 scan additions
+            "dalfox", "sqlmap", "graphql-cop", "trufflehog",
         ],
         description="Tool names the orchestrator may invoke",
     )
@@ -97,6 +93,19 @@ class ScopeManifest(BaseModel):
     allow_poc_generation: bool = Field(default=False)
     platform: str | None = Field(default=None)
     program_handle: str | None = Field(default=None)
+    # v5 recon flags
+    bbot_enabled: bool = Field(default=False, description="Use BBOT as primary recon engine")
+    chaos_enabled: bool = Field(default=False, description="Fetch subdomains from ProjectDiscovery Chaos API")
+    certstream_enabled: bool = Field(default=False, description="Live cert transparency monitoring")
+    # v5 scan flags
+    xss_enabled: bool = Field(default=False, description="Run Dalfox XSS scanner (active_approved only)")
+    sqli_enabled: bool = Field(default=False, description="Run sqlmap SQL injection scanner (active_approved only)")
+    sqli_level: int = Field(default=2, ge=1, le=3, description="sqlmap --level cap (max 3)")
+    graphql_enabled: bool = Field(default=False, description="Run graphql-cop + InQL on detected GraphQL endpoints")
+    # v5 intel flags
+    nvd_enabled: bool = Field(default=False, description="Enrich findings with NVD CVE data")
+    epss_enabled: bool = Field(default=False, description="Enrich findings with EPSS exploitation probability")
+    kev_enabled: bool = Field(default=False, description="Flag findings with CVEs in CISA KEV catalog")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",
