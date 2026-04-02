@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bugbounty-agent"
-version = "3.0.0"
+version = "5.0.0"
 description = "Policy-gated bug-bounty recon, scanning, reporting, and AI-assisted chat (standalone CLI)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -56,7 +56,16 @@ training = [
     "datasets>=2.19.0",
     "ollama>=0.2.0",
 ]
+bbot = ["bbot>=2.0.0"]
+graphql-scan = ["graphql-cop>=0.8.0"]
+intel = ["nvdlib>=0.7.6", "redis>=5.0.0", "requests>=2.31.0"]
+observability = [
+    "opentelemetry-sdk>=1.24.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.24.0",
+    "prometheus-client>=0.20.0",
+]
 v4 = ["bugbounty-agent[platforms,chat,training,ml,threat-intel]"]
+v5 = ["bugbounty-agent[bbot,graphql-scan,intel,observability,v4]"]
 all = [
     "bugbounty-agent[chat,threat-intel,network,ml]",
 ]
