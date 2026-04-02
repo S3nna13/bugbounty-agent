@@ -25,5 +25,27 @@ jobs:
       - name: Dependency audit
         run: pip-audit
 
-      - name: Unit tests
-        run: pytest tests/unit -v --tb=short
+      - name: Run tests with coverage
+        run: pytest tests/unit -v --tb=short --cov=BUGBOUNTY_AGENT --cov-report=term-missing --cov-fail-under=70
+
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep SAST
+        uses: returntosender/semgrep-action@v1
+        with:
+          config: auto
+        env:
+          SEMGREP_RULES: p/python p/security-audit p/owasp-top-ten
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
