@@ -40,23 +40,30 @@ def get_epss_scores_batch(cve_ids: list[str]) -> dict[str, float]:
     if cached is not None:
         return cached
 
-    # FIRST.org EPSS API supports comma-separated CVE IDs
-    cve_param = ",".join(cve_ids[:100])  # cap at 100 per request
-    url = f"https://api.first.org/data/v1/epss?cve={cve_param}"
+    # H12: Chunk into batches of 100; log warning if input exceeds 100
+    if len(cve_ids) > 100:
+        logger.warning(
+            "epss_batch_exceeds_100 count=%d — splitting into chunks", len(cve_ids)
+        )
 
-    try:
-        resp = requests.get(url, timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-        result = {
-            item["cve"]: float(item["epss"])
-            for item in data.get("data", [])
-        }
+    result: dict[str, float] = {}
+    for i in range(0, len(cve_ids), 100):
+        chunk = cve_ids[i : i + 100]
+        cve_param = ",".join(chunk)
+        url = f"https://api.first.org/data/v1/epss?cve={cve_param}"
+
+        try:
+            resp = requests.get(url, timeout=10)
+            resp.raise_for_status()
+            data = resp.json()
+            for item in data.get("data", []):
+                result[item["cve"]] = float(item["epss"])
+        except Exception as exc:
+            logger.warning("epss_batch_fetch_failed: %s", exc)
+
+    if result:
         set_cached(cache_key, result, _EPSS_TTL, _EPSS_CACHE_PATH)
-        return result
-    except Exception as exc:
-        logger.warning("epss_batch_fetch_failed: %s", exc)
-        return {}
+    return result
 
 
 def get_epss_score(cve_id: str) -> float | None:

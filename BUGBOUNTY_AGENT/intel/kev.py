@@ -54,5 +54,6 @@ def load_kev_catalog(url: str = _KEV_URL) -> KEVCatalog:
         cves = {v["cveID"].upper() for v in data.get("vulnerabilities", [])}
         set_cached("kev_catalog", list(cves), _KEV_TTL, _KEV_CACHE_PATH)
         return KEVCatalog(_cves=cves)
-    except Exception:
+    except Exception as exc:
+        logger.warning("kev_catalog_fetch_failed: %s", exc)
         return KEVCatalog()

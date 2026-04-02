@@ -1,8 +1,16 @@
-"""TTL-aware cache for intel feed data (KEV, EPSS)."""
+"""TTL-aware cache for intel feed data (KEV, EPSS).
+
+C7 fix: Disk cache wraps data in {"key": key, "value": value, "expires_at": float}
+        and validates key on read -- returns None on mismatch.
+C8 fix: Single atomic write via temp file + os.replace(). Uses time.time()
+        consistently. No separate meta file.
+"""
 from __future__ import annotations
 
 import json
 import logging
+import os
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -14,7 +22,7 @@ _MEMORY_CACHE: dict[str, tuple[float, Any]] = {}  # key -> (expires_at, value)
 
 def get_cached(key: str, ttl_seconds: float, disk_path: Path | None = None) -> Any | None:
     """Return cached value if not expired, else None."""
-    now = time.monotonic()
+    now = time.time()
     if key in _MEMORY_CACHE:
         expires_at, value = _MEMORY_CACHE[key]
         if now < expires_at:
@@ -23,13 +31,14 @@ def get_cached(key: str, ttl_seconds: float, disk_path: Path | None = None) -> A
 
     if disk_path and disk_path.exists():
         try:
-            meta_path = disk_path.with_suffix(".cache_meta.json")
-            if meta_path.exists():
-                meta = json.loads(meta_path.read_text())
-                if time.time() < meta.get("expires_at", 0):
-                    value = json.loads(disk_path.read_text())
-                    _MEMORY_CACHE[key] = (now + ttl_seconds, value)
-                    return value
+            envelope = json.loads(disk_path.read_text())
+            # C7: Validate key matches
+            if envelope.get("key") != key:
+                return None
+            if now < envelope.get("expires_at", 0):
+                value = envelope["value"]
+                _MEMORY_CACHE[key] = (now + ttl_seconds, value)
+                return value
         except Exception as exc:
             logger.debug("cache_read_failed key=%s: %s", key, exc)
     return None
@@ -37,14 +46,31 @@ def get_cached(key: str, ttl_seconds: float, disk_path: Path | None = None) -> A
 
 def set_cached(key: str, value: Any, ttl_seconds: float, disk_path: Path | None = None) -> None:
     """Store value in memory (and optionally disk) cache."""
-    now = time.monotonic()
+    now = time.time()
     _MEMORY_CACHE[key] = (now + ttl_seconds, value)
 
     if disk_path:
         try:
             disk_path.parent.mkdir(parents=True, exist_ok=True)
-            disk_path.write_text(json.dumps(value))
-            meta_path = disk_path.with_suffix(".cache_meta.json")
-            meta_path.write_text(json.dumps({"expires_at": time.time() + ttl_seconds}))
+            envelope = {
+                "key": key,
+                "value": value,
+                "expires_at": now + ttl_seconds,
+            }
+            # C8: Atomic write via temp file + os.replace()
+            fd, tmp_path = tempfile.mkstemp(
+                dir=str(disk_path.parent), suffix=".tmp"
+            )
+            try:
+                with os.fdopen(fd, "w") as f:
+                    json.dump(envelope, f)
+                os.replace(tmp_path, str(disk_path))
+            except BaseException:
+                # Clean up temp file on failure
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
         except Exception as exc:
             logger.debug("cache_write_failed key=%s: %s", key, exc)

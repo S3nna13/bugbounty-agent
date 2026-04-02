@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -122,7 +123,11 @@ class NVDClient:
             return {}
 
         results: dict[str, dict[str, Any]] = {}
-        for cve_id in cve_ids:
+        has_api_key = bool(os.environ.get("NVD_API_KEY", ""))
+        for idx, cve_id in enumerate(cve_ids):
+            # L6: Rate-limit when no API key (NVD enforces 5 req/30s)
+            if not has_api_key and idx > 0:
+                time.sleep(6)
             data = self.fetch_cve(cve_id)
             if data is not None:
                 results[cve_id.upper()] = data

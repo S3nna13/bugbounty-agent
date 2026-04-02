@@ -136,7 +136,7 @@ class TestIntelCache:
         assert result == {"data": 1}
 
     def test_expired_memory_cache(self) -> None:
-        _MEMORY_CACHE["expired"] = (time.monotonic() - 10, "old")
+        _MEMORY_CACHE["expired"] = (time.time() - 10, "old")
         result = get_cached("expired", ttl_seconds=60.0)
         assert result is None
 
@@ -144,8 +144,9 @@ class TestIntelCache:
         disk = tmp_path / "cache.json"
         set_cached("disk_key", [1, 2, 3], ttl_seconds=300.0, disk_path=disk)
         assert disk.exists()
-        meta = disk.with_suffix(".cache_meta.json")
-        assert meta.exists()
+        # New format: single envelope file, no separate meta
+        envelope = json.loads(disk.read_text())
+        assert envelope["key"] == "disk_key"
 
         # Clear memory, read from disk
         _MEMORY_CACHE.clear()
@@ -154,9 +155,11 @@ class TestIntelCache:
 
     def test_disk_cache_expired(self, tmp_path: Path) -> None:
         disk = tmp_path / "cache.json"
-        disk.write_text(json.dumps("value"))
-        meta = disk.with_suffix(".cache_meta.json")
-        meta.write_text(json.dumps({"expires_at": time.time() - 100}))
+        disk.write_text(json.dumps({
+            "key": "old_disk",
+            "value": "value",
+            "expires_at": time.time() - 100,
+        }))
 
         result = get_cached("old_disk", ttl_seconds=60.0, disk_path=disk)
         assert result is None
@@ -168,8 +171,6 @@ class TestIntelCache:
     def test_disk_cache_corrupted(self, tmp_path: Path) -> None:
         disk = tmp_path / "cache.json"
         disk.write_text("not valid json")
-        meta = disk.with_suffix(".cache_meta.json")
-        meta.write_text("also not json")
 
         result = get_cached("corrupt", ttl_seconds=60.0, disk_path=disk)
         assert result is None
