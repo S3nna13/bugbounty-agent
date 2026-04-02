@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as _html
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ def generate_narrative_section(
     findings: list[FindingRecord],
     engagement_name: str,
     client: Any,  # anthropic.Anthropic
-    model: str = "claude-opus-4-6",
+    model: str = "claude-sonnet-4-20250514",
 ) -> str:
     """Generate a 2-3 paragraph executive summary using Claude.
 
@@ -110,14 +111,14 @@ def render_report(
         sev = (f.severity_guess or "medium").lower()
         rows.append(
             {
-                "title": f.title,
-                "description": f.description,
+                "title": _html.escape(f.title),
+                "description": _html.escape(f.description),
                 "cwe_ids": f.cwe_ids,
                 "severity": sev,
                 "cvss_vector": severity_to_cvss_vector(sev),
                 "cvss_score": approximate_base_score_from_severity(sev),
                 "evidence_ids": f.evidence_ids,
-                "status": f.status,
+                "status": _html.escape(f.status),
             }
         )
 

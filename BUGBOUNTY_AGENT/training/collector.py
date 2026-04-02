@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -9,6 +10,10 @@ from BUGBOUNTY_AGENT.logging import get_logger
 from BUGBOUNTY_AGENT.platforms.adapter import ReportStatus
 
 log = get_logger(__name__)
+
+_MAX_TEXT_LENGTH = 10_000
+
+_VALID_LABELS: frozenset[str] = frozenset(s.value for s in ReportStatus)
 
 
 def _validate_sample(sample: dict) -> bool:
@@ -26,11 +31,22 @@ class TrainingDataCollector:
         self._platform = platform
 
     def record_feedback(self, finding: FindingRecord, status: ReportStatus) -> None:
+        label = status.value
+        if label not in _VALID_LABELS:
+            raise ValueError(
+                f"Invalid training label {label!r}. "
+                f"Allowed: {sorted(_VALID_LABELS)}"
+            )
+
+        text = f"{finding.title}\n\n{finding.description}"
+        if len(text) > _MAX_TEXT_LENGTH:
+            text = text[:_MAX_TEXT_LENGTH]
+
         self._store.add_training_sample(
             engagement_id=self._engagement_id,
             finding_id=finding.id,
-            text=f"{finding.title}\n\n{finding.description}",
-            label=status.value,
+            text=text,
+            label=label,
             severity=finding.severity_guess or "unknown",
             platform=self._platform,
         )
@@ -48,9 +64,12 @@ class TrainingDataCollector:
                 if not _validate_sample(s):
                     skipped += 1
                     continue
+                text = s["text"]
+                checksum = hashlib.sha256(text.encode()).hexdigest()
                 f.write(json.dumps({
-                    "text": s["text"], "label": s["label"],
+                    "text": text, "label": s["label"],
                     "severity": s["severity"], "platform": s["platform"],
+                    "sha256": checksum,
                 }) + "\n")
                 written += 1
         if skipped:

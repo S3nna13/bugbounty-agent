@@ -20,18 +20,29 @@ except ImportError:
         return 0.0
 
 
+_DRAFT_DISCLAIMER = " (DRAFT \u2014 pending manual CVSS assessment)"
+
+_SEVERITY_VECTORS: dict[str, str] = {
+    "critical": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "high": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:L",
+    "medium": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N",
+    "low": "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:N",
+}
+_DEFAULT_VECTOR = "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:N/I:N/A:N"
+
+
+def _raw_vector_for_severity(severity: str) -> str:
+    """Return the raw CVSS vector without disclaimer (for scoring)."""
+    return _SEVERITY_VECTORS.get(severity.lower(), _DEFAULT_VECTOR)
+
+
 def severity_to_cvss_vector(severity: str) -> str:
-    """Return a minimal CVSS:3.1 vector string for documentation (draft)."""
-    s = severity.lower()
-    if s == "critical":
-        return "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-    if s == "high":
-        return "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:L"
-    if s == "medium":
-        return "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N"
-    if s == "low":
-        return "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:N"
-    return "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:N/I:N/A:N"
+    """Return a minimal CVSS:3.1 vector string for documentation (draft).
+
+    The returned string includes a DRAFT disclaimer to signal that the
+    vector is an automated estimate and must be manually reviewed.
+    """
+    return _raw_vector_for_severity(severity) + _DRAFT_DISCLAIMER
 
 
 def approximate_base_score_from_severity(severity: str) -> float:
@@ -40,7 +51,7 @@ def approximate_base_score_from_severity(severity: str) -> float:
     Uses the cvss library for accurate computation when available,
     otherwise falls back to the library fallback (0.0 + warning).
     """
-    vector = severity_to_cvss_vector(severity.lower())
+    vector = _raw_vector_for_severity(severity.lower())
     computed = score_from_vector(vector)
     if computed > 0.0:
         return computed

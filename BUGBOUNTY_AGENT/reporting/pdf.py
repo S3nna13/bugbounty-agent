@@ -1,10 +1,24 @@
 """PDF report generation from Markdown content."""
 from __future__ import annotations
 
+import html as _html
 import logging
+import re
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# Patterns considered dangerous in HTML output destined for PDF rendering.
+_DANGEROUS_TAG_RE = re.compile(
+    r"<\s*/?\s*(script|iframe|object|embed|applet|form|input|textarea|button|link"
+    r"|meta|base|svg\b[^>]*\bon\w+)[^>]*>",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_html(html_content: str) -> str:
+    """Strip dangerous HTML tags from rendered markdown output."""
+    return _DANGEROUS_TAG_RE.sub("", html_content)
 
 
 def render_pdf(markdown_content: str, out_path: Path) -> Path:
@@ -31,9 +45,10 @@ def render_pdf(markdown_content: str, out_path: Path) -> Path:
             "Install with: pip install weasyprint markdown"
         ) from exc
 
-    html_content = md.markdown(
+    raw_html = md.markdown(
         markdown_content, extensions=["tables", "fenced_code"]
     )
+    html_content = _sanitize_html(raw_html)
     styled_html = f"""
     <html><head><style>
         body {{ font-family: sans-serif; margin: 40px; line-height: 1.6; }}

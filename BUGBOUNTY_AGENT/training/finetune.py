@@ -24,7 +24,7 @@ def _launch_hf_job(api: Any, dataset_repo: str, base_model: str, hub_repo: str) 
                 "--hub-repo", hub_repo,
             ],
             environment={
-                "HF_TOKEN": api.token,
+                "HF_TOKEN": {"secret": "HF_TOKEN"},
             },
         )
         return job.id
@@ -69,6 +69,13 @@ class FineTuner:
             "--base-model", self._base_model,
             "--dataset-repo", dataset_repo,
             "--hub-repo", hub_repo,
+            "--local-dataset", str(train_jsonl),
         ]
+        # Build a clean env that excludes sensitive tokens from logs/child env
+        import os
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN")
+        }
         log.info("finetune_local_start", cmd=cmd)
-        return subprocess.run(cmd, check=True)
+        return subprocess.run(cmd, check=True, env=clean_env)

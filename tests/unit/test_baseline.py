@@ -42,15 +42,17 @@ class TestFindingSignature:
         f2 = _make_finding("xss in /search")
         assert _finding_signature(f1) == _finding_signature(f2)
 
-    def test_different_severity_different_sig(self):
+    def test_different_severity_same_sig(self):
+        """H30: Signature must NOT depend on severity (changes on reassessment)."""
         f1 = _make_finding("XSS", "high")
         f2 = _make_finding("XSS", "critical")
-        assert _finding_signature(f1) != _finding_signature(f2)
+        assert _finding_signature(f1) == _finding_signature(f2)
 
-    def test_url_in_raw_affects_sig(self):
+    def test_url_in_raw_does_not_affect_sig(self):
+        """H30: Signature must NOT depend on URL (changes on URL migration)."""
         f1 = _make_finding("XSS", raw={"url": "https://example.com/a"})
         f2 = _make_finding("XSS", raw={"url": "https://example.com/b"})
-        assert _finding_signature(f1) != _finding_signature(f2)
+        assert _finding_signature(f1) == _finding_signature(f2)
 
     def test_handles_none_fields(self):
         f = SimpleNamespace(title=None, severity_guess=None, cwe_ids=None, raw=None)

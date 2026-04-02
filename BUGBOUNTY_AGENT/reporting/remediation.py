@@ -2,9 +2,33 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+# Control characters to strip (C0 controls except \n \r \t)
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+# Common prompt injection patterns to redact
+_INJECTION_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(r"ignore\s+(all\s+)?previous\s+instructions?", re.IGNORECASE),
+    re.compile(r"disregard\s+(all\s+)?previous\s+instructions?", re.IGNORECASE),
+    re.compile(r"forget\s+(all\s+)?previous\s+instructions?", re.IGNORECASE),
+    re.compile(r"^SYSTEM\s*:", re.IGNORECASE | re.MULTILINE),
+    re.compile(r"^ASSISTANT\s*:", re.IGNORECASE | re.MULTILINE),
+    re.compile(r"^USER\s*:", re.IGNORECASE | re.MULTILINE),
+    re.compile(r"you\s+are\s+now\s+a\s+different", re.IGNORECASE),
+    re.compile(r"reveal\s+(your\s+)?(system\s+)?secrets?", re.IGNORECASE),
+]
+
+
+def _sanitize_for_prompt(text: str) -> str:
+    """Strip control characters and redact prompt injection patterns."""
+    text = _CONTROL_CHAR_RE.sub("", text)
+    for pattern in _INJECTION_PATTERNS:
+        text = pattern.sub("[REDACTED]", text)
+    return text
 
 # Top 25 CWE fallback remediation map
 CWE_REMEDIATION_MAP: dict[str, str] = {
@@ -93,12 +117,16 @@ def generate_remediation(
     # Try LLM first
     if model_router is not None:
         try:
+            safe_title = _sanitize_for_prompt(finding.title or "")
+            safe_desc = _sanitize_for_prompt(finding.description or "")
+            safe_cwes = ", ".join(finding.cwe_ids or [])
+            safe_severity = _sanitize_for_prompt(finding.severity_guess or "unknown")
             prompt = (
                 f"Provide specific, actionable remediation steps for this security vulnerability:\n"
-                f"Title: {finding.title}\n"
-                f"Description: {finding.description}\n"
-                f"CWE: {', '.join(finding.cwe_ids or [])}\n"
-                f"Severity: {finding.severity_guess}\n\n"
+                f"Title: {safe_title}\n"
+                f"Description: {safe_desc}\n"
+                f"CWE: {safe_cwes}\n"
+                f"Severity: {safe_severity}\n\n"
                 f"Give 3-5 concrete remediation steps."
             )
             return model_router.complete(prompt, system="You are a security remediation expert.")

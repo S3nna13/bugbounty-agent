@@ -31,10 +31,7 @@ def _finding_signature(finding: Any) -> str:
     """Generate a stable signature for matching findings across engagements."""
     title = (getattr(finding, "title", "") or "").strip().lower()
     cwes = ",".join(sorted(getattr(finding, "cwe_ids", []) or []))
-    severity = (getattr(finding, "severity_guess", "") or "").strip().lower()
-    raw = getattr(finding, "raw", {}) or {}
-    url = raw.get("url", "")
-    key = f"{title}:{cwes}:{severity}:{url}"
+    key = f"{title}:{cwes}"
     return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
@@ -85,13 +82,13 @@ def render_baseline_report(diff: BaselineDiff) -> str:
     if diff.new_findings:
         lines.append("## New Findings (Regressions)")
         for f in diff.new_findings:
-            lines.append(f"- [{f.severity_guess}] {f.title}")
+            lines.append(f"- [{f.severity_guess or 'unknown'}] {f.title}")
         lines.append("")
 
     if diff.resolved_findings:
         lines.append("## Resolved Findings")
         for f in diff.resolved_findings:
-            lines.append(f"- ~~[{f.severity_guess}] {f.title}~~")
+            lines.append(f"- ~~[{f.severity_guess or 'unknown'}] {f.title}~~")
         lines.append("")
 
     return "\n".join(lines)
