@@ -7,7 +7,7 @@ from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
-from BUGBOUNTY_AGENT.platforms.adapter import PlatformAdapter, ReportStatus
+from BUGBOUNTY_AGENT.platforms.adapter import PlatformAdapter
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 
 logger = logging.getLogger(__name__)
@@ -24,8 +24,8 @@ def _finding_hash(finding: FindingRecord) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
-async def _retry_with_backoff(coro_func, *args, max_attempts: int = 3,
-                               base_delay: float = 1.0, **kwargs):
+async def _retry_with_backoff(coro_func: Any, *args: Any, max_attempts: int = 3,
+                               base_delay: float = 1.0, **kwargs: Any) -> Any:
     """Retry an async callable with exponential backoff."""
     last_exc: Exception | None = None
     for attempt in range(max_attempts):

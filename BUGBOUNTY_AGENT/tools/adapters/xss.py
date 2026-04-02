@@ -1,7 +1,10 @@
 """XSS scanning adapter: Dalfox."""
 from __future__ import annotations
+
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
+
 
 def run_dalfox(
     urls_file: Path,

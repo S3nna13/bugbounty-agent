@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rich.console import Console
+
+    from BUGBOUNTY_AGENT.chat.agent import ChatAgent
+    from BUGBOUNTY_AGENT.chat.session import SessionStore
 
 
 def run_repl(
@@ -17,13 +24,13 @@ def run_repl(
     """Start the interactive natural-language chat REPL."""
     # Check optional deps
     try:
+        import prompt_toolkit  # noqa: F401
+        from prompt_toolkit import PromptSession
+        from prompt_toolkit.history import FileHistory
         from rich.console import Console
         from rich.markdown import Markdown
         from rich.panel import Panel
-        from rich.table import Table
-        import prompt_toolkit
-        from prompt_toolkit import PromptSession
-        from prompt_toolkit.history import FileHistory
+        from rich.table import Table  # noqa: F401
     except ImportError:
         print(
             "Missing 'chat' extras. Install with: pip install 'bugbounty-agent[chat]'",
@@ -50,7 +57,7 @@ def run_repl(
             console.print(f"[yellow]Session {session_id} not found. Starting new session.[/yellow]")
 
     if session is None:
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         session = session_store.create_session(f"chat-{ts}", model=model)
 
     # Create agent
@@ -120,14 +127,14 @@ def run_repl(
 
 def _handle_slash_command(
     cmd: str,
-    agent: "ChatAgent",
-    session_store: "SessionStore",
-    console: "Console",
+    agent: ChatAgent,
+    session_store: SessionStore,
+    console: Console,
     data_dir: Path,
 ) -> None:
     """Handle /slash commands without sending to LLM."""
-    from rich.table import Table
     from rich.markdown import Markdown
+    from rich.table import Table
 
     parts = cmd.split(maxsplit=1)
     command = parts[0].lower()

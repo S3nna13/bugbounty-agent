@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import time
 
-from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
 from BUGBOUNTY_AGENT.logging import get_logger
+from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
 
 log = get_logger(__name__)
 

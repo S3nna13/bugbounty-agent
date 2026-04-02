@@ -72,8 +72,8 @@ def shodan_host_info(ip: str) -> dict[str, Any] | None:
 def _shodan_lookup(api: Any, ip: str) -> dict[str, Any]:
     """Internal Shodan lookup with tenacity retry if available."""
     try:
-        from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
         import requests
+        from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
         @retry(
             stop=stop_after_attempt(3),
@@ -123,8 +123,8 @@ def virustotal_domain_report(domain: str) -> dict[str, Any] | None:
 def _vt_lookup(client: Any, domain: str) -> dict[str, Any]:
     """Internal VT lookup with tenacity retry if available."""
     try:
-        from tenacity import retry, stop_after_attempt, wait_exponential
         import requests
+        from tenacity import retry, stop_after_attempt, wait_exponential
 
         @retry(
             stop=stop_after_attempt(3),
@@ -132,8 +132,7 @@ def _vt_lookup(client: Any, domain: str) -> dict[str, Any]:
         )
         def _do_lookup() -> dict[str, Any]:
             url = f"https://www.virustotal.com/api/v3/domains/{domain}"
-            import requests as req
-            resp = req.get(url, headers={"x-apikey": client._apikey}, timeout=30)
+            resp = requests.get(url, headers={"x-apikey": client._apikey}, timeout=30)
             resp.raise_for_status()
             return resp.json().get("data", {})
 
@@ -185,8 +184,8 @@ def censys_host_search(ip: str) -> dict[str, Any] | None:
 def _censys_lookup(client: Any, ip: str) -> dict[str, Any]:
     """Internal Censys lookup with tenacity retry if available."""
     try:
-        from tenacity import retry, stop_after_attempt, wait_exponential
         import requests
+        from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
         @retry(
             stop=stop_after_attempt(3),

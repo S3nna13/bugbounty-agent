@@ -1,7 +1,9 @@
 """GraphQL security scanning: graphql-cop."""
 from __future__ import annotations
+
 import re
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
 
 _GRAPHQL_PATH_RE = re.compile(

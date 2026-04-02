@@ -6,7 +6,7 @@ import json
 import sqlite3
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +64,7 @@ class SessionStore:
         self, name: str, model: str, engagement_id: str | None = None
     ) -> ChatSession:
         sid = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         conn = _connect(self.db_path)
         try:
             conn.execute(
@@ -129,7 +129,7 @@ class SessionStore:
         tool_uses: list[dict[str, Any]] | None = None,
     ) -> None:
         mid = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         conn = _connect(self.db_path)
         try:
             conn.execute(

@@ -83,7 +83,6 @@ def verify_finding(
     if cvss_score is not None and severity:
         try:
             cvss_val = float(cvss_score)
-            min_cvss = _SEVERITY_CVSS_MINIMUMS.get(severity, 0.0)
             if severity == "critical" and cvss_val < 7.0:
                 return VerificationResult(
                     passed=False,

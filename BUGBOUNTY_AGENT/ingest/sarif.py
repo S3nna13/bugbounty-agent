@@ -164,10 +164,7 @@ def sarif_to_finding_records(
 
             cwes = _extract_cwes(res, rules_index)
             level = res.get("level")
-            if isinstance(level, str):
-                sev = _severity_from_level(level)
-            else:
-                sev = "medium"
+            sev = _severity_from_level(level) if isinstance(level, str) else "medium"
             cvss = _cvss_from_result(res)
             desc_parts = [msg]
             if uri:

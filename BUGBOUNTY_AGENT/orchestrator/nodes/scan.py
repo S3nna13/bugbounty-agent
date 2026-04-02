@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import sys
+import types
+from collections.abc import Callable
 from pathlib import Path
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
@@ -21,12 +23,12 @@ from BUGBOUNTY_AGENT.policy.nuclei_params import nuclei_effective_options
 logger = logging.getLogger(__name__)
 
 
-def _graph_mod():
+def _graph_mod() -> types.ModuleType:
     """Late-bound reference to the graph module so mock.patch targets work."""
     return sys.modules["BUGBOUNTY_AGENT.orchestrator.graph"]
 
 
-def make_scan_node(ctx: RunContext):
+def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     def _node(state: GraphState) -> GraphState:
         # Resolve tool functions through graph module for test-patch compatibility
         _g = _graph_mod()
@@ -164,7 +166,7 @@ def make_scan_node(ctx: RunContext):
     return _node
 
 
-def make_dynamic_node(ctx: RunContext):
+def make_dynamic_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     """ZAP passive spider + alerts (optional; requires ZAP_PROXY and first http URL)."""
 
     def _node(state: GraphState) -> GraphState:

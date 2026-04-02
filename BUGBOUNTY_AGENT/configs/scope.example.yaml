@@ -1,5 +1,8 @@
 # Example scope manifest — authorized bug bounty / lab only
 name: example-engagement
+engagement_profile: web
+# openapi_url: https://api.example.com/openapi.json
+# openapi_path: ./openapi.yaml
 program_url: https://example.com/security
 domains:
   - example.com
@@ -13,6 +16,8 @@ allow_tools:
   - nuclei
   - semgrep
   - trivy
+  - gitleaks
+  - zap
 nuclei_tags_allowlist:
   - tech
   - discovery
@@ -23,6 +28,11 @@ nuclei_severities:
   - medium
   - high
   - critical
+# passive_safe: Nuclei uses -etags (intrusive,dos,fuzz) and severities capped to info|low|medium
+# active_approved: full severities + optional excludes — requires: bb-agent run ... --approve-active-scan
+scan_mode: passive_safe
+# approval_ref: PROGRAM-12345
+# nuclei_exclude_tags: []
 rate_limits:
   requests_per_second: 2.0
   max_concurrent_tools: 2

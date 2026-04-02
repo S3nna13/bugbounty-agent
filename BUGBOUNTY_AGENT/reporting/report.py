@@ -8,7 +8,10 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
-from BUGBOUNTY_AGENT.reporting.cvss import approximate_base_score_from_severity, severity_to_cvss_vector
+from BUGBOUNTY_AGENT.reporting.cvss import (
+    approximate_base_score_from_severity,
+    severity_to_cvss_vector,
+)
 
 
 def generate_narrative_section(

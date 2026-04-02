@@ -1,6 +1,8 @@
 """Web screenshot adapter: GoWitness."""
 from __future__ import annotations
+
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
 
 

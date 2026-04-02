@@ -7,9 +7,9 @@ import os
 import shutil
 import subprocess
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 from BUGBOUNTY_AGENT.sandbox.executor import ALLOWED_ENV_KEYS
 

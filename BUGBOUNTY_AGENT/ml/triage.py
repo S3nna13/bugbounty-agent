@@ -7,7 +7,6 @@ Never the sole gate for submission — assistive only.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from typing import Any
 

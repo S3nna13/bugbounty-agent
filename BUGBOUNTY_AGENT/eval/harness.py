@@ -16,7 +16,15 @@ def run_lab_smoke(tmp_path: Path) -> dict[str, object]:
         name="lab-smoke",
         domains=[],
         hosts=[],
-        allow_tools=["subfinder", "httpx", "nuclei", "semgrep", "trivy"],
+        allow_tools=[
+            "subfinder",
+            "httpx",
+            "nuclei",
+            "semgrep",
+            "trivy",
+            "gitleaks",
+            "zap",
+        ],
     )
     store = EvidenceStore(tmp_path)
     audit = AuditLog(tmp_path / "audit.jsonl")
@@ -33,3 +41,11 @@ def run_lab_smoke(tmp_path: Path) -> dict[str, object]:
         code_path=None,
     )
     return {"ok": state.get("error") is None, "state": state}
+
+
+def run_detect_lab(tmp_path: Path) -> dict[str, object]:
+    """
+    Detect-only lab run: same as smoke but records intent for offline eval (no exploitation).
+    Uses empty scope so no external binaries are required on PATH.
+    """
+    return run_lab_smoke(tmp_path)

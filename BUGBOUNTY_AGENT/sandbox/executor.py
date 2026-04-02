@@ -1,10 +1,9 @@
 """Container-based tool executor for sandboxed tool invocation."""
 from __future__ import annotations
+
 import logging
 import subprocess
-import shlex
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -84,9 +83,9 @@ class ContainerExecutor:
             try:
                 stdout, stderr = proc.communicate(timeout=timeout)
                 return proc.returncode, stdout, stderr
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
                 proc.kill()
                 proc.wait()
-                raise TimeoutError(f"Tool timed out after {timeout}s")
+                raise TimeoutError(f"Tool timed out after {timeout}s") from exc
         except FileNotFoundError as exc:
             raise RuntimeError(f"Tool not found: {argv[0]}") from exc

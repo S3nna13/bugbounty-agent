@@ -23,13 +23,13 @@ def render_pdf(markdown_content: str, out_path: Path) -> Path:
         RuntimeError: If weasyprint or markdown is not installed.
     """
     try:
-        from weasyprint import HTML  # type: ignore[import]
         import markdown as md  # type: ignore[import]
-    except ImportError:
+        from weasyprint import HTML  # type: ignore[import]
+    except ImportError as exc:
         raise RuntimeError(
             "PDF export requires weasyprint and markdown packages. "
             "Install with: pip install weasyprint markdown"
-        )
+        ) from exc
 
     html_content = md.markdown(
         markdown_content, extensions=["tables", "fenced_code"]
@@ -62,8 +62,8 @@ def pdf_available() -> bool:
         True if weasyprint and markdown are importable.
     """
     try:
-        import weasyprint  # noqa: F401
         import markdown  # noqa: F401
+        import weasyprint  # noqa: F401
         return True
     except ImportError:
         return False

@@ -4,21 +4,27 @@ from __future__ import annotations
 
 import concurrent.futures
 import logging
+from pathlib import Path
+from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
+from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.orchestrator.nodes import (  # noqa: F401 — re-exported
-    make_validate_node,
-    make_recon_node,
-    make_scan_node,
-    make_dynamic_node,
-    make_sast_node,
-    make_report_node,
     GraphState,
     RunContext,
+    make_dynamic_node,
+    make_recon_node,
+    make_report_node,
+    make_sast_node,
+    make_scan_node,
+    make_validate_node,
 )
-from BUGBOUNTY_AGENT.orchestrator.nodes.state import _audit, _findings_lock, _rate_limit_int  # noqa: F401
-from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+from BUGBOUNTY_AGENT.orchestrator.nodes.state import (  # noqa: F401
+    _audit,
+    _findings_lock,
+    _rate_limit_int,
+)
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 from BUGBOUNTY_AGENT.policy.engine import PolicyEngine
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
@@ -28,22 +34,25 @@ from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
 # these via sys.modules at call time to pick up any test patches.
 from BUGBOUNTY_AGENT.tools.adapters.crawl import merge_katana_urls, run_katana  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.dns import run_dnsx  # noqa: F401
-from BUGBOUNTY_AGENT.tools.adapters.url_enum import run_gau  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.graphql import (  # noqa: F401
+    detect_graphql_endpoints,
+    run_graphql_cop,
+)
 from BUGBOUNTY_AGENT.tools.adapters.param_discovery import run_arjun  # noqa: F401
-from BUGBOUNTY_AGENT.tools.adapters.screenshot import run_gowitness  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.recon import run_httpx, run_subfinder  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei, run_semgrep, run_trivy_fs  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.screenshot import run_gowitness  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.secrets import run_gitleaks  # noqa: F401
-from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.sqli import run_sqlmap  # noqa: F401
-from BUGBOUNTY_AGENT.tools.adapters.graphql import run_graphql_cop, detect_graphql_endpoints  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.url_enum import run_gau  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.zap_scan import run_zap_passive_spider  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
 
 # Re-export node_validate for backward compatibility
-from BUGBOUNTY_AGENT.orchestrator.nodes.validate import node_validate  # noqa: E402
+from BUGBOUNTY_AGENT.orchestrator.nodes.validate import node_validate  # noqa: E402, F401
 
 
 def node_merge(state: GraphState) -> GraphState:
@@ -56,7 +65,7 @@ def node_merge(state: GraphState) -> GraphState:
     return state
 
 
-def build_graph(ctx: RunContext):
+def build_graph(ctx: RunContext) -> Any:
     """Sequential graph (default). validate -> recon -> sast -> scan -> dynamic -> report."""
     g = StateGraph(GraphState)
     g.add_node("validate", make_validate_node(ctx))
@@ -75,7 +84,7 @@ def build_graph(ctx: RunContext):
     return g.compile()
 
 
-def build_graph_parallel(ctx: RunContext):
+def build_graph_parallel(ctx: RunContext) -> Any:
     """Parallel graph: recon and SAST run concurrently, then merge before scan.
 
     validate -> [recon || sast] -> merge -> scan -> dynamic -> report
@@ -110,13 +119,11 @@ def run_graph(
     store: EvidenceStore,
     audit: AuditLog,
     engagement_id: str,
-    data_dir: "Path",
-    base_dir: "Path",
+    data_dir: Path,
+    base_dir: Path,
     code_path: str | None = None,
     approve_active_scan: bool = False,
 ) -> GraphState:
-    from pathlib import Path as _Path  # noqa: F811 — used for type coercion only
-
     if manifest.engagement_profile == "api":
         audit.append(
             "api_profile",

@@ -4,13 +4,19 @@ All metrics are no-ops when prometheus_client / opentelemetry are not installed.
 This means observability is purely additive — existing code paths are unaffected.
 """
 from __future__ import annotations
+
 from BUGBOUNTY_AGENT.logging import get_logger
 
 log = get_logger(__name__)
 _metrics_available = False
 
 try:
-    from prometheus_client import Counter, Gauge, Histogram, start_http_server  # type: ignore[import]
+    from prometheus_client import (  # type: ignore[import]
+        Counter,
+        Gauge,
+        Histogram,
+        start_http_server,
+    )
 
     FINDINGS_TOTAL = Counter(
         "bb_findings_total", "Total findings by severity and tool",
@@ -49,10 +55,17 @@ try:
     _metrics_available = True
 except ImportError:
     class _Noop:
-        def labels(self, **_): return self
-        def inc(self, *_): pass
-        def observe(self, *_): pass
-        def set(self, *_): pass
+        def labels(self, **_):
+            return self
+
+        def inc(self, *_):
+            pass
+
+        def observe(self, *_):
+            pass
+
+        def set(self, *_):
+            pass
 
     FINDINGS_TOTAL = _Noop()       # type: ignore[assignment]
     TOOL_DURATION = _Noop()        # type: ignore[assignment]

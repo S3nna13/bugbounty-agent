@@ -130,10 +130,14 @@ class EvalHarness:
             t0 = time.time()
             pred = self._predict(s["text"])
             latencies.append((time.time() - t0) * 1000)
-            if pred == "1" and s["label"] == "1": tp += 1
-            elif pred == "1" and s["label"] == "0": fp += 1
-            elif pred == "0" and s["label"] == "1": fn += 1
-            else: tn += 1
+            if pred == "1" and s["label"] == "1":
+                tp += 1
+            elif pred == "1" and s["label"] == "0":
+                fp += 1
+            elif pred == "0" and s["label"] == "1":
+                fn += 1
+            else:
+                tn += 1
         precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1 = (2 * precision * recall / (precision + recall)

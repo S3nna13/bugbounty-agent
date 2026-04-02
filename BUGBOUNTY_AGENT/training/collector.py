@@ -14,9 +14,7 @@ log = get_logger(__name__)
 def _validate_sample(sample: dict) -> bool:
     """Return True if the sample has a non-empty text field."""
     text = sample.get("text")
-    if not isinstance(text, str) or not text.strip():
-        return False
-    return True
+    return isinstance(text, str) and bool(text.strip())
 
 
 class TrainingDataCollector:

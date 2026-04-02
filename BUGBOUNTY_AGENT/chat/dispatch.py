@@ -52,7 +52,13 @@ class ToolDispatcher:
 
     @property
     def _session_id(self) -> str:
-        return self._session_id_fn()
+        return self._session_id_fn()  # type: ignore[no-any-return]
+
+    @property
+    def _eid(self) -> str:
+        """Return engagement_id, asserting it is set."""
+        assert self.engagement_id is not None, "engagement_id required"
+        return self.engagement_id
 
     # ------------------------------------------------------------------
     # Main dispatch
@@ -170,7 +176,6 @@ class ToolDispatcher:
         err = self._require_engagement()
         if err:
             return err
-        eid = args.engagement_id or self.engagement_id
         report_path = self.data_dir / "report.md"
         if not report_path.exists():
             return "No report found. Run a full engagement first."
@@ -191,7 +196,7 @@ class ToolDispatcher:
         err = self._require_engagement()
         if err:
             return err
-        eid = args.engagement_id or self.engagement_id
+        eid = args.engagement_id or self._eid
         findings: list[FindingRecord] = self.store.list_findings(eid)
         if not findings:
             return "No findings recorded yet."
@@ -261,14 +266,14 @@ class ToolDispatcher:
         output_lines: list[str] = []
 
         # subfinder
-        if not guard_tool(self._policy, self.audit, self.engagement_id, "subfinder", steps):
+        if not guard_tool(self._policy, self.audit, self._eid, "subfinder", steps):
             return f"Tool denied: subfinder — {steps[-1]}"
 
         try:
             from BUGBOUNTY_AGENT.tools.adapters.recon import run_subfinder
             r = run_subfinder(domain, wd, rate_limit=rl)
             self.store.add_tool_run(
-                self.engagement_id, "subfinder", " ".join(r.argv)[:500],
+                self._eid, "subfinder", " ".join(r.argv)[:500],
                 r.exit_code, r.stdout_path, r.stderr_path, r.duration_ms,
             )
             hosts_file = wd / "subfinder.txt"
@@ -280,13 +285,13 @@ class ToolDispatcher:
         # httpx
         hosts_file = wd / "subfinder.txt"
         if hosts_file.exists() and hosts_file.stat().st_size > 0:
-            if not guard_tool(self._policy, self.audit, self.engagement_id, "httpx", steps):
+            if not guard_tool(self._policy, self.audit, self._eid, "httpx", steps):
                 return f"Tool denied: httpx — {steps[-1]}"
             try:
                 from BUGBOUNTY_AGENT.tools.adapters.recon import run_httpx
                 hr = run_httpx(hosts_file, wd, rate_limit=rl)
                 self.store.add_tool_run(
-                    self.engagement_id, "httpx", " ".join(hr.argv)[:500],
+                    self._eid, "httpx", " ".join(hr.argv)[:500],
                     hr.exit_code, hr.stdout_path, hr.stderr_path, hr.duration_ms,
                 )
                 out_urls = wd / "httpx.txt"
@@ -312,7 +317,7 @@ class ToolDispatcher:
             return "No URLs file found. Run recon first."
 
         steps: list[str] = []
-        if not guard_tool(self._policy, self.audit, self.engagement_id, "nuclei", steps):
+        if not guard_tool(self._policy, self.audit, self._eid, "nuclei", steps):
             return f"Tool denied: nuclei — {steps[-1]}"
 
         from BUGBOUNTY_AGENT.policy.nuclei_params import nuclei_effective_options
@@ -322,8 +327,8 @@ class ToolDispatcher:
         wd.mkdir(parents=True, exist_ok=True)
 
         try:
-            from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei
             from BUGBOUNTY_AGENT.orchestrator.parsers import parse_nuclei_jsonl
+            from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei
 
             r = run_nuclei(
                 urls, wd, rate_limit=rl,
@@ -332,11 +337,11 @@ class ToolDispatcher:
                 exclude_tags=opts.exclude_tags or None,
             )
             self.store.add_tool_run(
-                self.engagement_id, "nuclei", " ".join(r.argv)[:500],
+                self._eid, "nuclei", " ".join(r.argv)[:500],
                 r.exit_code, r.stdout_path, r.stderr_path, r.duration_ms,
             )
             nj = wd / "nuclei.jsonl"
-            findings = parse_nuclei_jsonl(nj, self.engagement_id)
+            findings = parse_nuclei_jsonl(nj, self._eid)
             for f in findings:
                 self.store.add_finding(f)
 
@@ -367,7 +372,7 @@ class ToolDispatcher:
             scope_path=self._scope_path or str(Path(self.data_dir / "scope.yaml").resolve()),
             store=self.store,
             audit=self.audit,
-            engagement_id=self.engagement_id,
+            engagement_id=self._eid,
             data_dir=self.data_dir,
             base_dir=self.data_dir.parent,
             approve_active_scan=self._active_scan_approved,

@@ -1,4 +1,6 @@
-from BUGBOUNTY_AGENT.rag.retrieve import _EMBED_MODEL
+from BUGBOUNTY_AGENT.rag.retrieve import _DEFAULT_EMBED_MODEL
 
-def test_embed_model_is_nomic():
-    assert "nomic" in _EMBED_MODEL.lower()
+
+def test_embed_model_default():
+    """Verify the default embedding model is set to a known sentence-transformer."""
+    assert _DEFAULT_EMBED_MODEL == "all-MiniLM-L6-v2"

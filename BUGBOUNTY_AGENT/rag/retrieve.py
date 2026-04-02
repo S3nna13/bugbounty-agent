@@ -104,7 +104,6 @@ def build_vector_index(
         return False
 
     # Default index location: alongside the snippets directory
-    snippets_root = snippets_dir or (Path(__file__).resolve().parent / "snippets")
     chroma_dir = index_dir or (Path(__file__).resolve().parent / "chroma_index")
     chroma_dir.mkdir(parents=True, exist_ok=True)
 
@@ -176,7 +175,7 @@ def _chroma_retrieve(
 
         # ChromaDB cosine space returns distances; convert to similarity
         filtered: list[tuple[str, str]] = []
-        for sid, doc, dist in zip(ids, docs, distances):
+        for sid, doc, dist in zip(ids, docs, distances, strict=False):
             similarity = 1.0 - dist
             if similarity >= similarity_threshold:
                 filtered.append((sid, doc))

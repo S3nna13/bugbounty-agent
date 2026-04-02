@@ -4,21 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging as _logging
 import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import (
-    AssetRecord,
     EngagementRecord,
     EvidenceRecord,
     FindingRecord,
     ToolRunRecord,
 )
-
-
-import logging as _logging
 
 _logger = _logging.getLogger(__name__)
 

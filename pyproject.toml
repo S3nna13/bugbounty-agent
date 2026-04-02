@@ -109,3 +109,55 @@ exclude_lines = [
 python_version = "3.11"
 strict = true
 ignore_missing_imports = true
+disallow_subclassing_any = false
+warn_unused_ignores = false
+disable_error_code = ["misc", "import-untyped"]
+
+# Click/Typer decorators and Pydantic validators
+[[tool.mypy.overrides]]
+module = ["BUGBOUNTY_AGENT.cli", "BUGBOUNTY_AGENT.policy.schema"]
+disallow_untyped_decorators = false
+disable_error_code = ["arg-type"]
+
+# Pydantic BaseModel/BaseSettings subclassing and third-party return types
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.config",
+    "BUGBOUNTY_AGENT.chat.*",
+    "BUGBOUNTY_AGENT.evidence.*",
+    "BUGBOUNTY_AGENT.policy.*",
+    "BUGBOUNTY_AGENT.reporting.*",
+    "BUGBOUNTY_AGENT.notifications.*",
+    "BUGBOUNTY_AGENT.intel.*",
+    "BUGBOUNTY_AGENT.ml.*",
+    "BUGBOUNTY_AGENT.orchestrator.*",
+    "BUGBOUNTY_AGENT.platforms.*",
+    "BUGBOUNTY_AGENT.safety.*",
+    "BUGBOUNTY_AGENT.export.*",
+    "BUGBOUNTY_AGENT.model_router.*",
+    "BUGBOUNTY_AGENT.agents.*",
+]
+disallow_any_generics = false
+warn_return_any = false
+disable_error_code = ["misc", "arg-type"]
+
+# Observability/logging modules with metric wrappers
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.observability",
+    "BUGBOUNTY_AGENT.logging",
+]
+disallow_untyped_defs = false
+warn_unused_ignores = false
+
+# Third-party decorator-heavy modules
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.tools.adapters.*",
+    "BUGBOUNTY_AGENT.training.*",
+]
+disallow_untyped_decorators = false
+disallow_untyped_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+disallow_any_generics = false

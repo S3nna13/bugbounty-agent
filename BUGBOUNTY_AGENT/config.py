@@ -12,11 +12,10 @@ Usage:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 try:
-    from pydantic_settings import BaseSettings, SettingsConfigDict  # type: ignore[import]
     from pydantic import Field, SecretStr
+    from pydantic_settings import BaseSettings, SettingsConfigDict  # type: ignore[import]
 
     class Settings(BaseSettings):
         """Application settings loaded from environment variables and .env file."""

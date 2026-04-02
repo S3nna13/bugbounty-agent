@@ -178,11 +178,11 @@ def chat_cmd(
 @click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
 def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
     """Pull live program scope from a bug bounty platform."""
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.config import get_settings
     from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
     from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
     from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
-    from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
     adapters = {
         "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
@@ -190,7 +190,7 @@ def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
         "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
         "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
     }
-    scope_data = adapters[platform].sync_scope(program)
+    scope_data = adapters[platform].sync_scope(program)  # type: ignore[attr-defined]
     click.echo(f"Synced scope from {platform}/{program}: {scope_data}")
 
 
@@ -204,14 +204,14 @@ def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
 def submit_cmd(engagement_id: str, platform: str, program: str,
                data_dir: Path, dry_run: bool) -> None:
     """Submit findings from an engagement to a bug bounty platform."""
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
     from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
     from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
     from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
-    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
-    from BUGBOUNTY_AGENT.config import get_settings
     _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
                        "intigriti": "intigriti", "yeswehack": "yeswehack"}
     s = get_settings()
@@ -253,14 +253,15 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
               interval: int, data_dir: Path) -> None:
     """Poll platform for report status changes and sync to local store."""
     import time
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+
+    from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
     from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
     from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
     from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
-    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
-    from BUGBOUNTY_AGENT.config import get_settings
     _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
                        "intigriti": "intigriti", "yeswehack": "yeswehack"}
     s = get_settings()
@@ -291,11 +292,12 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
 @click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
 def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
     """Run a fully autonomous engagement using EngagementBrain."""
+    import yaml
+
     from BUGBOUNTY_AGENT.agents.brain import EngagementBrain
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
     from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
-    import yaml
     data_dir.mkdir(parents=True, exist_ok=True)
     manifest = ScopeManifest(**yaml.safe_load(Path(scope_path).read_text()))
     store = EvidenceStore(data_dir)
@@ -316,10 +318,10 @@ def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
 def finetune_cmd(base_model: str, samples: int, hub_repo: str | None,
                  data_dir: Path) -> None:
     """Launch QLoRA fine-tuning on collected training samples."""
+    from BUGBOUNTY_AGENT.config import get_settings
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.training.collector import TrainingDataCollector
     from BUGBOUNTY_AGENT.training.finetune import FineTuner
-    from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
     store = EvidenceStore(data_dir)
     n = store.count_training_samples()
@@ -361,8 +363,8 @@ def model_pull(hub_repo: str) -> None:
 @model_group.command("status")
 def model_status() -> None:
     """Show ModelRouter status (Ollama availability, active model)."""
-    from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
     from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
     s = get_settings()
     client = OllamaClient(base_url=s.ollama_base_url)
     available = client.is_available()
@@ -385,9 +387,9 @@ def model_set_default(backend: str) -> None:
 @click.option("--compare", default=None)
 def eval_cmd(suite: str, model_backend: str, compare: str | None) -> None:
     """Run evaluation suite against local or Claude model."""
-    from BUGBOUNTY_AGENT.training.eval import EvalHarness
-    from BUGBOUNTY_AGENT.model_router.router import ModelRouter
     from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.model_router.router import ModelRouter
+    from BUGBOUNTY_AGENT.training.eval import EvalHarness
     s = get_settings()
     # None → EvalHarness uses keyword-match heuristic fallback (see EvalHarness._predict)
     router = ModelRouter(ollama_base_url=s.ollama_base_url,

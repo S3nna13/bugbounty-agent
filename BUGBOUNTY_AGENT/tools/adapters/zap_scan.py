@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlparse, quote
+from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
 from BUGBOUNTY_AGENT.tools.runner import RunResult

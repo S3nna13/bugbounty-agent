@@ -5,10 +5,10 @@ import re
 from dataclasses import dataclass
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
-from BUGBOUNTY_AGENT.logging import get_logger
-from BUGBOUNTY_AGENT.intel.kev import KEVCatalog, load_kev_catalog
 from BUGBOUNTY_AGENT.intel.epss import get_epss_scores_batch
+from BUGBOUNTY_AGENT.intel.kev import KEVCatalog, load_kev_catalog
 from BUGBOUNTY_AGENT.intel.nvd import NVDClient
+from BUGBOUNTY_AGENT.logging import get_logger
 
 log = get_logger(__name__)
 _CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
@@ -80,7 +80,7 @@ class CVEIntelEngine:
                     nvd_results = client.fetch_cves_batch(cve_ids)
                 intel["nvd"] = nvd_results
                 # Use NVD CVSS score for severity upgrade if available
-                for cve_id, cve_data in nvd_results.items():
+                for _cve_id, cve_data in nvd_results.items():
                     score = cve_data.get("cvss_v31_score")
                     if score is not None and score >= 9.0:
                         finding = finding.model_copy(

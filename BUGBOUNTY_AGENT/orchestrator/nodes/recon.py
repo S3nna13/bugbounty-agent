@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import sys
+import types
+from collections.abc import Callable
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
@@ -18,12 +20,12 @@ from BUGBOUNTY_AGENT.policy.schema import host_in_scope
 logger = logging.getLogger(__name__)
 
 
-def _graph_mod():
+def _graph_mod() -> types.ModuleType:
     """Late-bound reference to the graph module so mock.patch targets work."""
     return sys.modules["BUGBOUNTY_AGENT.orchestrator.graph"]
 
 
-def make_recon_node(ctx: RunContext):
+def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     def _node(state: GraphState) -> GraphState:
         # Resolve tool functions through graph module for test-patch compatibility
         _g = _graph_mod()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from BUGBOUNTY_AGENT.logging import get_logger
 
@@ -11,7 +12,7 @@ log = get_logger(__name__)
 _TRAIN_SCRIPT = Path(__file__).parent / "train.py"
 
 
-def _launch_hf_job(api, dataset_repo: str, base_model: str, hub_repo: str) -> str:
+def _launch_hf_job(api: Any, dataset_repo: str, base_model: str, hub_repo: str) -> str:
     """Launch QLoRA fine-tuning via HuggingFace Jobs API."""
     try:
         job = api.create_job(

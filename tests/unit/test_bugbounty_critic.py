@@ -11,5 +11,5 @@ def test_critic_rejects_empty_title():
         title=" ",
         description="12345678901",
     )
-    ok, _ = verify_finding(f)
-    assert ok is False
+    result = verify_finding(f)
+    assert result.passed is False

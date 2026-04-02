@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 from typing import Any
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
 
 _STATE_MAP = {

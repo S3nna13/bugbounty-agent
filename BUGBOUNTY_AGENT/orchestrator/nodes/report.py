@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
@@ -15,7 +16,7 @@ from BUGBOUNTY_AGENT.reporting.report import render_report
 logger = logging.getLogger(__name__)
 
 
-def make_report_node(ctx: RunContext):
+def make_report_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     def _node(state: GraphState) -> GraphState:
         with _findings_lock:
             findings = list(ctx.findings)

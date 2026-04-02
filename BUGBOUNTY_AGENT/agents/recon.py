@@ -1,12 +1,15 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.agents.pool import AgentTask
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
-from BUGBOUNTY_AGENT.policy.guards import guard_tool
 from BUGBOUNTY_AGENT.policy.engine import PolicyEngine
+from BUGBOUNTY_AGENT.policy.guards import guard_tool
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
+
 
 @dataclass
 class ReconAgent:

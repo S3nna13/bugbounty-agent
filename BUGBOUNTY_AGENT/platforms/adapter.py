@@ -1,10 +1,11 @@
 from __future__ import annotations
+
+import enum
 from dataclasses import dataclass
-from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
 
-class ReportStatus(str, Enum):
+class ReportStatus(enum.StrEnum):
     PENDING = "pending"
     ACCEPTED = "accepted"
     DUPLICATE = "duplicate"

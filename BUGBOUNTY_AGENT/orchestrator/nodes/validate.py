@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
@@ -54,7 +55,7 @@ def node_validate(state: GraphState, *, _ctx: RunContext | None = None) -> Graph
     return {"steps": steps}
 
 
-def make_validate_node(ctx: RunContext):
+def make_validate_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     """Return a validate node that has access to RunContext."""
     def _node(state: GraphState) -> GraphState:
         return node_validate(state, _ctx=ctx)
