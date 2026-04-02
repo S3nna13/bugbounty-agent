@@ -31,7 +31,7 @@ REGISTRY: dict[str, ToolSpec] = {
     ),
     "nuclei": ToolSpec(
         "nuclei",
-        frozenset({"network"}),
+        frozenset({"network", "destructive"}),
         "Template-based vulnerability scanning",
     ),
     "semgrep": ToolSpec(
@@ -43,6 +43,71 @@ REGISTRY: dict[str, ToolSpec] = {
         "trivy",
         frozenset({"disk"}),
         "SCA / misconfiguration scanning",
+    ),
+    "gitleaks": ToolSpec(
+        "gitleaks",
+        frozenset({"disk"}),
+        "Secret scanning (SARIF)",
+    ),
+    "zap": ToolSpec(
+        "zap",
+        frozenset({"network"}),
+        "OWASP ZAP passive spider/alerts (REST; set ZAP_PROXY)",
+    ),
+    "dnsx": ToolSpec(
+        "dnsx",
+        frozenset({"network"}),
+        "DNS resolution and record enumeration",
+    ),
+    "naabu": ToolSpec(
+        "naabu",
+        frozenset({"network"}),
+        "Port scanning (SYN/CONNECT)",
+    ),
+    "arjun": ToolSpec(
+        "arjun",
+        frozenset({"network"}),
+        "HTTP parameter discovery",
+    ),
+    "gowitness": ToolSpec(
+        "gowitness",
+        frozenset({"network", "disk"}),
+        "Web screenshot capture",
+    ),
+    "trufflehog": ToolSpec(
+        "trufflehog",
+        frozenset({"disk"}),
+        "Secret and credential scanning",
+    ),
+    "sqlmap": ToolSpec(
+        "sqlmap",
+        frozenset({"network", "destructive"}),
+        "SQL injection detection and exploitation",
+    ),
+    "dalfox": ToolSpec(
+        "dalfox",
+        frozenset({"network", "destructive"}),
+        "XSS vulnerability scanner",
+    ),
+    "gau": ToolSpec(
+        "gau",
+        frozenset({"network"}),
+        "Fetch known URLs from AlienVault OTX, Wayback Machine, and Common Crawl",
+    ),
+    "graphql-cop": ToolSpec(
+        "graphql-cop",
+        frozenset({"network"}),
+        "GraphQL security auditing",
+    ),
+    "pyshark": ToolSpec(
+        "pyshark",
+        frozenset({"network"}),
+        "Packet capture and analysis (tshark wrapper)",
+    ),
+    "nmap": ToolSpec(
+        "nmap",
+        frozenset({"network", "destructive"}),
+        "Network scanning and service enumeration",
     ),
 }
 

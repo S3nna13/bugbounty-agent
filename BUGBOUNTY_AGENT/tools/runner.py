@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
@@ -9,6 +10,17 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
+
+from BUGBOUNTY_AGENT.sandbox.executor import ALLOWED_ENV_KEYS
+
+logger = logging.getLogger(__name__)
+
+TOOL_BINARY_ALLOWLIST = {
+    "subfinder", "httpx", "nuclei", "nmap", "dnsx", "naabu",
+    "arjun", "gowitness", "trufflehog", "sqlmap", "dalfox",
+    "gau", "graphql-cop", "pyshark", "semgrep", "nikto",
+    "ffuf", "feroxbuster", "wfuzz", "amass", "theHarvester",
+}
 
 
 @dataclass
@@ -36,23 +48,36 @@ def run_tool(
     stderr_path: Path,
     env: dict[str, str] | None = None,
 ) -> RunResult:
+    # Binary allowlist check
+    binary_name = Path(argv[0]).name
+    if binary_name not in TOOL_BINARY_ALLOWLIST:
+        raise ValueError(
+            f"Binary {binary_name!r} is not in the tool allowlist. "
+            f"Allowed: {sorted(TOOL_BINARY_ALLOWLIST)}"
+        )
+
     stdout_path.parent.mkdir(parents=True, exist_ok=True)
     stderr_path.parent.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
-    merged_env = {**os.environ, **(env or {})}
+    minimal = {k: os.environ[k] for k in ALLOWED_ENV_KEYS if k in os.environ}
+    merged_env = {**minimal, **(env or {})}
     try:
         with open(stdout_path, "wb") as so, open(stderr_path, "wb") as se:
-            proc = subprocess.run(
+            proc = subprocess.Popen(
                 list(argv),
                 cwd=cwd,
-                timeout=timeout_sec,
                 stdout=so,
                 stderr=se,
                 env=merged_env,
             )
-        exit_code = int(proc.returncode)
-    except subprocess.TimeoutExpired:
-        exit_code = -1
+            try:
+                proc.wait(timeout=timeout_sec)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                exit_code = -1
+            else:
+                exit_code = int(proc.returncode)
     except Exception:
         exit_code = -2
     duration_ms = int((time.perf_counter() - start) * 1000)
