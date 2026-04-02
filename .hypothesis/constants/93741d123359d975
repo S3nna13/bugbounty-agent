@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/scan.py
+# hypothesis_version: 6.151.10
+
+[900.0, 1800.0, 150, ',', '--config', '--format', '--output', '--sarif', '-etags', '-jsonl', '-l', '-o', '-rl', '-severity', '-silent', '-tags', 'auto', 'fs', 'nuclei', 'nuclei.err', 'nuclei.jsonl', 'nuclei.stdout', 'sarif', 'semgrep', 'semgrep.err', 'semgrep.sarif', 'semgrep.stdout', 'trivy', 'trivy.err', 'trivy.sarif', 'trivy.stdout']

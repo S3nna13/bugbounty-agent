@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 from BUGBOUNTY_AGENT.logging import get_logger
 from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
@@ -31,11 +32,18 @@ def _check_ollama_available(url: str) -> bool:
 
 class ModelRouter:
     def __init__(self, *, ollama_base_url: str = "http://localhost:11434",
-                 anthropic_api_key: str = "", model: str = "claude-opus-4-6",
+                 anthropic_api_key: str | Callable[[], str] = "",
+                 model: str = "claude-opus-4-6",
                  ollama_model: str = "llama3") -> None:
         self._ollama = OllamaClient(base_url=ollama_base_url, model=ollama_model)
         self._ollama_base_url = ollama_base_url
-        self._api_key = anthropic_api_key
+        # Store a callable that returns the key at call time, never a raw string.
+        if callable(anthropic_api_key):
+            self._api_key_getter: Callable[[], str] = anthropic_api_key
+        else:
+            # Wrap the string in a closure so it is not stored as a plain attribute.
+            _key = anthropic_api_key
+            self._api_key_getter = lambda: _key  # noqa: E731
         self._model = model
 
     def complete(self, prompt: str, system: str = "") -> str:
@@ -69,7 +77,7 @@ class ModelRouter:
     def _claude_complete(self, prompt: str, system: str) -> str:
         try:
             import anthropic
-            client = anthropic.Anthropic(api_key=self._api_key)
+            client = anthropic.Anthropic(api_key=self._api_key_getter())
             kwargs: dict = {"model": self._model, "max_tokens": 2048,
                             "messages": [{"role": "user", "content": prompt}]}
             if system:

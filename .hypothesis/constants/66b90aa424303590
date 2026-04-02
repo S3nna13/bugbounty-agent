@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/agents/brain.py
+# hypothesis_version: 6.151.10
+
+['active_approved', 'all', 'autonomous_run_start', 'engagement_id', 'exploit', 'httpx', 'iterations', 'max_iterations', 'nuclei', 'passive_safe', 'priority', 'recon', 'render', 'report', 'subfinder', 'task_type', 'tools']

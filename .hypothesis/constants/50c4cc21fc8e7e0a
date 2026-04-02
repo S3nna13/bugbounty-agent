@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/orchestrator/nodes/scan.py
+# hypothesis_version: 6.151.10
+
+[500, 'active_approved', 'active_scan_approved', 'api', 'approval_ref', 'cli_flag_missing', 'dalfox', 'dalfox_ok', 'graphql', 'graphql-cop', 'http', 'nuclei', 'nuclei.jsonl', 'nuclei_ok', 'nuclei_skip:no_urls', 'reason', 'replace', 'scope_mode', 'sqlmap', 'sqlmap_ok', 'steps', 'urls.txt', 'utf-8', 'zap', 'zap_ok', 'zap_skip:no_http_url', 'zap_skip:no_urls']

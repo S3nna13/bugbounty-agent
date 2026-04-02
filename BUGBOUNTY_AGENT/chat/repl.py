@@ -182,6 +182,7 @@ def _handle_slash_command(
             agent.session = loaded
             if loaded.engagement_id:
                 agent.engagement_id = loaded.engagement_id
+            agent._sync_dispatcher()
             console.print(f"[green]Resumed session {match.id[:8]} — {match.name} ({len(loaded.messages)} messages)[/green]")
         else:
             console.print(f"[red]Failed to load session {match.id[:8]}[/red]")

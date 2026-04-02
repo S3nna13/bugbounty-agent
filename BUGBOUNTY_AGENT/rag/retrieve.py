@@ -107,7 +107,7 @@ def load_snippets() -> dict[str, str]:
         return {}
 
     current_mtime = root.stat().st_mtime
-    if _SNIPPETS_CACHE is not None and _SNIPPETS_MTIME == current_mtime:
+    if _SNIPPETS_CACHE is not None and current_mtime == _SNIPPETS_MTIME:
         return _SNIPPETS_CACHE
 
     out: dict[str, str] = {}

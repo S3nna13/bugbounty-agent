@@ -1,7 +1,6 @@
 """PDF report generation from Markdown content."""
 from __future__ import annotations
 
-import html as _html
 import logging
 import re
 from pathlib import Path

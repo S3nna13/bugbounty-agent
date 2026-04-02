@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/reporting/report.py
+# hypothesis_version: 6.151.10
+
+[512, ', ', 'claude-opus-4-6', 'content', 'cvss_score', 'cvss_vector', 'cwe_ids', 'description', 'evidence_ids', 'html', 'md', 'medium', 'report.md.j2', 'role', 'severity', 'status', 'templates', 'title', 'unknown', 'user', 'utf-8', 'xml']

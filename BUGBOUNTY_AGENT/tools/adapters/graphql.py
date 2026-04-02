@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
+from BUGBOUNTY_AGENT.tools.validators import validate_url
 
 _GRAPHQL_PATH_RE = re.compile(
     r"/(graphql|gql|api/graphql|v\d+/graphql|query|playground)(/|$)",
@@ -27,6 +28,7 @@ def run_graphql_cop(
     batch query DoS, and alias-based query depth attacks.
     Only invoke when manifest.graphql_enabled=True.
     """
+    validate_url(endpoint)
     exe = which_or_raise("graphql-cop")
     out = out_dir / "graphql_cop.json"
     argv = [exe, "-t", endpoint, "-o", "json", "-f", str(out)]

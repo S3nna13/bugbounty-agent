@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
 
 
 def _utc_now_iso() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return datetime.datetime.now(datetime.UTC).isoformat()
 
 
 class EvidenceStore:
@@ -147,10 +147,9 @@ class EvidenceStore:
         self._lock = threading.Lock()
 
     def close(self) -> None:
-        try:
+        import contextlib
+        with contextlib.suppress(Exception):
             self._conn.close()
-        except Exception:
-            pass
 
     # ------------------------------------------------------------------
     # Engagements

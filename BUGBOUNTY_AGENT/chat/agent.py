@@ -20,6 +20,7 @@ from BUGBOUNTY_AGENT.policy.engine import PolicyEngine
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
 
 _DEFAULT_MODEL = "claude-opus-4-6"
+MAX_AGENT_TURNS = 25
 
 # Backward-compat re-exports for anything that imported from agent.py
 _scope_summary = scope_summary
@@ -153,8 +154,10 @@ class ChatAgent:
             },
         )
 
-        # Agentic loop — keep sending until end_turn
-        while True:
+        # Agentic loop — keep sending until end_turn (capped at MAX_AGENT_TURNS)
+        iterations = 0
+        while iterations < MAX_AGENT_TURNS:
+            iterations += 1
             response = client.messages.create(
                 model=self.model,
                 max_tokens=4096,
@@ -224,6 +227,18 @@ class ChatAgent:
                         text += block.text
                 self.session_store.append_message(self.session.id, "assistant", text)
                 return text
+
+        # Loop exhausted — hit iteration limit
+        limit_msg = (
+            f"Agentic loop reached the maximum iteration limit ({MAX_AGENT_TURNS}). "
+            "Stopping to prevent runaway execution."
+        )
+        self.session_store.append_message(self.session.id, "assistant", limit_msg)
+        self.audit.append(
+            "chat_loop_limit_reached",
+            {"session_id": self.session.id, "iterations": MAX_AGENT_TURNS},
+        )
+        return limit_msg
 
     # ------------------------------------------------------------------
     # Backward-compatible delegation to ToolDispatcher

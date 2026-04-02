@@ -75,7 +75,8 @@ def test_run_full_engagement_defaults() -> None:
 
 def test_list_findings_defaults() -> None:
     tool = ListFindingsTool()
-    assert tool.engagement_id is None
+    # H18: engagement_id field was removed to prevent cross-engagement access
+    assert "engagement_id" not in ListFindingsTool.model_fields
     assert tool.min_severity == "low"
 
 

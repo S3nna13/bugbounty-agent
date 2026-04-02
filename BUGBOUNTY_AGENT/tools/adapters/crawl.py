@@ -7,6 +7,7 @@ the nuclei scan node, giving nuclei more targets to test.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
@@ -67,8 +68,18 @@ def run_katana(
     )
 
 
-def merge_katana_urls(katana_jsonl: Path, urls_file: Path) -> int:
+def merge_katana_urls(
+    katana_jsonl: Path,
+    urls_file: Path,
+    scope_check_fn: Callable[[str], bool] | None = None,
+) -> int:
     """Append katana-discovered URLs to the existing urls.txt file.
+
+    Args:
+        katana_jsonl: Path to katana JSONL output file.
+        urls_file: Path to the urls.txt file to append to.
+        scope_check_fn: Optional callable that returns True if a URL is in scope.
+            When provided, only URLs passing this check are appended.
 
     Returns the count of new unique URLs appended.
     """
@@ -91,6 +102,8 @@ def merge_katana_urls(katana_jsonl: Path, urls_file: Path) -> int:
             # katana JSON output has "request.endpoint" or "endpoint" field
             url = obj.get("endpoint") or (obj.get("request") or {}).get("endpoint", "")
             if url and url not in existing:
+                if scope_check_fn is not None and not scope_check_fn(url):
+                    continue
                 existing.add(url)
                 new_urls.append(url)
         except (json.JSONDecodeError, AttributeError):

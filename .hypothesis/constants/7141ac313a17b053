@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/notifications/webhook.py
+# hypothesis_version: 6.151.10
+
+[200, 204, 'Unknown Finding', 'content', 'critical', 'description', 'high', 'severity_guess', 'text', 'title', 'total_findings', 'unknown']

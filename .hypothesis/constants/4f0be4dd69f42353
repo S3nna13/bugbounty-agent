@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/secrets.py
+# hypothesis_version: 6.151.10
+
+[300.0, 600.0, '--json', '--no-git', '--only-verified', '--report-format', '--report-path', '--source', 'detect', 'filesystem', 'gitleaks', 'gitleaks.err', 'gitleaks.sarif', 'gitleaks.stdout', 'sarif', 'trufflehog', 'trufflehog.err', 'trufflehog.stdout']

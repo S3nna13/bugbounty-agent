@@ -196,7 +196,7 @@ class ToolDispatcher:
         err = self._require_engagement()
         if err:
             return err
-        eid = args.engagement_id or self._eid
+        eid = self._eid
         findings: list[FindingRecord] = self.store.list_findings(eid)
         if not findings:
             return "No findings recorded yet."
@@ -321,7 +321,7 @@ class ToolDispatcher:
             return f"Tool denied: nuclei — {steps[-1]}"
 
         from BUGBOUNTY_AGENT.policy.nuclei_params import nuclei_effective_options
-        opts = nuclei_effective_options(self.manifest, approve_active_cli=False)
+        opts = nuclei_effective_options(self.manifest, approve_active_cli=self._active_scan_approved)
         rl = max(1, min(500, int(round(self.manifest.rate_limits.requests_per_second))))
         wd = self.data_dir / "nuclei"
         wd.mkdir(parents=True, exist_ok=True)

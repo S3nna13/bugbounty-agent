@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore

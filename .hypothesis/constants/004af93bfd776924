@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/orchestrator/zap_alerts.py
+# hypothesis_version: 6.151.10
+
+[200, 500, 8000, 'Risk', 'ZAP alert', 'alert', 'alerts', 'desc', 'description', 'high', 'hypothesis', 'id', 'info', 'informational', 'interchange', 'low', 'medium', 'name', 'ok', 'replace', 'risk', 'rule_id', 'source', 'tool', 'unified', 'url', 'utf-8', 'zap', 'zap_json']

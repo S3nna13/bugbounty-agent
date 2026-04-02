@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/training/finetune.py
+# hypothesis_version: 6.151.10
+
+['--base-model', '--dataset-repo', '--hub-repo', '--local-dataset', '-dataset', 'HF_TOKEN', 'dataset', 'finetune_error', 'finetune_local_start', 'python', 'secret', 'train.jsonl', 'train.py']

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/registry.py
+# hypothesis_version: 6.151.10
+
+['Web crawling', 'arjun', 'capabilities', 'dalfox', 'description', 'destructive', 'disk', 'dnsx', 'gau', 'gitleaks', 'gowitness', 'graphql-cop', 'httpx', 'katana', 'naabu', 'network', 'nmap', 'nuclei', 'pyshark', 'semgrep', 'sqlmap', 'subfinder', 'trivy', 'trufflehog', 'zap']

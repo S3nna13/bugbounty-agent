@@ -102,7 +102,7 @@ def virustotal_domain_report(domain: str) -> dict[str, Any] | None:
 
         client = vt.Client(api_key)
         try:
-            result = _vt_lookup(client, domain)
+            result = _vt_lookup(client, domain, api_key=api_key)
             attrs = result.get("attributes", {}) if isinstance(result, dict) else {}
             stats = attrs.get("last_analysis_stats", {})
             return {
@@ -120,8 +120,19 @@ def virustotal_domain_report(domain: str) -> dict[str, Any] | None:
         return None
 
 
-def _vt_lookup(client: Any, domain: str) -> dict[str, Any]:
-    """Internal VT lookup with tenacity retry if available."""
+def _vt_lookup(client: Any, domain: str, *, api_key: str = "") -> dict[str, Any]:
+    """Internal VT lookup with tenacity retry if available.
+
+    Args:
+        client: vt.Client instance (used as fallback).
+        domain: Domain to look up.
+        api_key: Explicit API key for direct HTTP requests. Avoids accessing
+            private SDK attributes.
+    """
+    if not api_key:
+        # Fall back to vt-py client directly (no HTTP request)
+        obj = client.get_object(f"/domains/{domain}")
+        return {"attributes": obj.to_dict()} if hasattr(obj, "to_dict") else {}
     try:
         import requests
         from tenacity import retry, stop_after_attempt, wait_exponential
@@ -132,7 +143,7 @@ def _vt_lookup(client: Any, domain: str) -> dict[str, Any]:
         )
         def _do_lookup() -> dict[str, Any]:
             url = f"https://www.virustotal.com/api/v3/domains/{domain}"
-            resp = requests.get(url, headers={"x-apikey": client._apikey}, timeout=30)
+            resp = requests.get(url, headers={"x-apikey": api_key}, timeout=30)
             resp.raise_for_status()
             return resp.json().get("data", {})
 
@@ -310,6 +321,9 @@ def _strip_to_host(url: str) -> str:
 
 
 def _looks_like_ip(host: str) -> bool:
-    """Return True if host looks like an IPv4 address."""
-    import re
-    return bool(re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", host))
+    """Return True if host looks like an IP address (IPv4 or IPv6)."""
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False

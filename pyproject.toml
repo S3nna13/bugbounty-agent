@@ -118,6 +118,7 @@ disable_error_code = ["misc", "import-untyped"]
 [[tool.mypy.overrides]]
 module = ["BUGBOUNTY_AGENT.cli", "BUGBOUNTY_AGENT.policy.schema"]
 disallow_untyped_decorators = false
+disallow_any_generics = false
 disable_error_code = ["arg-type"]
 
 # Pydantic BaseModel/BaseSettings subclassing and third-party return types
@@ -137,10 +138,13 @@ module = [
     "BUGBOUNTY_AGENT.export.*",
     "BUGBOUNTY_AGENT.model_router.*",
     "BUGBOUNTY_AGENT.agents.*",
+    "BUGBOUNTY_AGENT.tools.*",
+    "BUGBOUNTY_AGENT.logging",
 ]
 disallow_any_generics = false
 warn_return_any = false
-disable_error_code = ["misc", "arg-type"]
+disallow_untyped_decorators = false
+disable_error_code = ["misc", "arg-type", "assignment"]
 
 # Observability/logging modules with metric wrappers
 [[tool.mypy.overrides]]

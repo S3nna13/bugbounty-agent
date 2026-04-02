@@ -18,10 +18,10 @@ from BUGBOUNTY_AGENT.sandbox.executor import ALLOWED_ENV_KEYS
 logger = logging.getLogger(__name__)
 
 TOOL_BINARY_ALLOWLIST = {
-    "subfinder", "httpx", "nuclei", "nmap", "dnsx", "naabu",
+    "subfinder", "httpx", "nuclei", "dnsx", "naabu",
     "arjun", "gowitness", "trufflehog", "sqlmap", "dalfox",
-    "gau", "graphql-cop", "pyshark", "semgrep", "nikto",
-    "ffuf", "feroxbuster", "wfuzz", "amass", "theHarvester",
+    "gau", "graphql-cop", "pyshark", "semgrep", "katana",
+    "trivy",
 }
 
 

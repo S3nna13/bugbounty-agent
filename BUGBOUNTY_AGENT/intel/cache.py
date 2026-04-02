@@ -67,10 +67,9 @@ def set_cached(key: str, value: Any, ttl_seconds: float, disk_path: Path | None 
                 os.replace(tmp_path, str(disk_path))
             except BaseException:
                 # Clean up temp file on failure
-                try:
+                import contextlib
+                with contextlib.suppress(OSError):
                     os.unlink(tmp_path)
-                except OSError:
-                    pass
                 raise
         except Exception as exc:
             logger.debug("cache_write_failed key=%s: %s", key, exc)

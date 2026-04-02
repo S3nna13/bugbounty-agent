@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/recon.py
+# hypothesis_version: 6.151.10
+
+[300.0, 600.0, '-d', '-l', '-o', '-rl', '-silent', '-tech-detect', 'httpx', 'httpx.err', 'httpx.stdout', 'httpx.txt', 'subfinder', 'subfinder.err', 'subfinder.stdout', 'subfinder.txt']

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/sandbox/executor.py
+# hypothesis_version: 6.151.10
+
+[300, '--cap-drop', '--filter', '--network', '--no-new-privileges', '--read-only', '--rm', '--tmpfs', '--workdir', '-e', '-q', '-v', '/tmp/bb_workspace', '/tmp:size=100m', '/workspace', 'ALL', 'HOME', 'LANG', 'LC_ALL', 'PATH', 'TERM', 'docker', 'kill', 'none', 'ps', 'run']

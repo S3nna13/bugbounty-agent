@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/threat_intel.py
+# hypothesis_version: 6.151.10
+
+['/', ':', 'CENSYS_API_ID', 'CENSYS_API_SECRET', 'SHODAN_API_KEY', 'VT_API_KEY', 'attributes', 'autonomous_system', 'categories', 'censys', 'country', 'country_name', 'data', 'engagement_id', 'finding_id', 'harmless', 'host', 'https?://([^/:#?]+)', 'isp', 'last_analysis_stats', 'location', 'malicious', 'matched-at', 'name', 'org', 'os', 'port', 'ports', 'protocol', 'provider', 'reputation', 'service_name', 'services', 'shodan', 'suspicious', 'tags', 'target', 'threat_intel', 'threat_intel_query', 'to_dict', 'transport_protocol', 'url', 'virustotal', 'vulns', 'x-apikey']

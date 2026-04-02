@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/intel/nvd.py
+# hypothesis_version: 6.151.10
+
+[86400.0, '.cache', 'Accept', 'NVD_API_KEY', 'apiKey', 'application/json', 'baseScore', 'bb_agent', 'cve', 'cvssData', 'cvssMetricV31', 'cvss_v31_score', 'cvss_v31_vector', 'description', 'descriptions', 'en', 'lang', 'metrics', 'nvd_cves.json', 'references', 'url', 'value', 'vectorString', 'vulnerabilities']

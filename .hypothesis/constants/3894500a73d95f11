@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/platforms/bridge.py
+# hypothesis_version: 6.151.10
+
+['critical', 'engagement_id', 'finding_id', 'high', 'info', 'informational', 'low', 'medium', 'new', 'new_status', 'old', 'pending', 'platform_report_id', 'platform_submitted', 'program_handle', 'report_id', 'status', 'unknown', 'url', 'utf-8']

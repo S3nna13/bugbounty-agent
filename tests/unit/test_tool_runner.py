@@ -108,7 +108,7 @@ class TestRunTool:
             mock_popen.return_value = mock_proc
 
             run_tool(
-                ["/usr/bin/nmap", "-sV", "target"],
+                ["/usr/bin/nuclei", "-l", "target"],
                 stdout_path=nested_out,
                 stderr_path=nested_err,
             )
@@ -136,7 +136,7 @@ class TestRunTool:
 
 class TestToolBinaryAllowlist:
     def test_known_tools_in_allowlist(self) -> None:
-        for tool in ["subfinder", "httpx", "nuclei", "nmap", "semgrep"]:
+        for tool in ["subfinder", "httpx", "nuclei", "semgrep", "katana", "trivy"]:
             assert tool in TOOL_BINARY_ALLOWLIST
 
     def test_dangerous_tools_not_in_allowlist(self) -> None:

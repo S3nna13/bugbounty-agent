@@ -2,24 +2,18 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
-
-_DOMAIN_RE = re.compile(
-    r"[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?"
-    r"(\.[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)*"
-)
+from BUGBOUNTY_AGENT.tools.validators import validate_domain
 
 
 def _validate_domain(domain: str) -> str:
-    """Validate and return a sanitized domain string."""
-    if not domain or not _DOMAIN_RE.fullmatch(domain):
-        raise ValueError(
-            f"Invalid domain: {domain!r}. Must be a valid hostname."
-        )
-    return domain
+    """Validate and return a sanitized domain string.
+
+    Delegates to shared :func:`~BUGBOUNTY_AGENT.tools.validators.validate_domain`.
+    """
+    return validate_domain(domain)
 
 
 def run_subfinder(

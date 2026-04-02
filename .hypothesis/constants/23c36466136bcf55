@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/logging.py
+# hypothesis_version: 6.151.10
+
+['%(message)s', 'INFO', 'iso']

@@ -77,10 +77,36 @@ try:
 
 except ImportError:
     # structlog not installed — provide no-op fallbacks
+    import json as _json
     import logging as _logging
 
+    class _JsonFormatter(_logging.Formatter):
+        """Minimal JSON formatter for the stdlib logging fallback path."""
+
+        def format(self, record: _logging.LogRecord) -> str:
+            log_entry = {
+                "timestamp": self.formatTime(record, self.datefmt),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+            }
+            if record.exc_info and record.exc_info[1] is not None:
+                log_entry["exception"] = self.formatException(record.exc_info)
+            return _json.dumps(log_entry)
+
     def configure_logging(*, json_output: bool = False, level: str = "INFO") -> None:  # type: ignore[misc]
-        _logging.basicConfig(level=getattr(_logging, level.upper(), _logging.INFO))
+        log_level = getattr(_logging, level.upper(), _logging.INFO)
+        root = _logging.getLogger()
+        root.setLevel(log_level)
+        if not root.handlers:
+            handler = _logging.StreamHandler()
+            root.addHandler(handler)
+        if json_output:
+            formatter = _JsonFormatter()
+            for handler in root.handlers:
+                handler.setFormatter(formatter)
+        else:
+            _logging.basicConfig(level=log_level)
 
     def get_logger(name: str) -> Any:  # type: ignore[misc]
         return _logging.getLogger(name)

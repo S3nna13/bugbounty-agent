@@ -25,7 +25,7 @@ def run_dalfox(
     argv = [exe, "file", str(urls_file), "-o", str(out), "--format", "json", "--no-color"]
     if blind_xss_callback:
         argv.extend(["--blind", blind_xss_callback])
-    if rate_limit:
+    if rate_limit is not None and rate_limit > 0:
         argv.extend(["--delay", str(1000 // rate_limit)])
     return run_tool(
         argv,

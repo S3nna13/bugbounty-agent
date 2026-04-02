@@ -66,7 +66,7 @@ def _validate_webhook_url(url: str, label: str) -> None:
             raise ValueError(
                 f"{label} webhook URL domain {hostname!r} is not in the allowlist. "
                 f"Allowed: {', '.join(sorted(_ALLOWED_DOMAINS))}"
-            )
+            ) from None
 
     # Resolve hostname and check for private IPs (DNS rebinding protection)
     try:

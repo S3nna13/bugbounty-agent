@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
   name TEXT NOT NULL,
   engagement_id TEXT,
   model TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  owner_id TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
   id TEXT PRIMARY KEY,
@@ -28,6 +29,10 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   FOREIGN KEY(session_id) REFERENCES chat_sessions(id)
 );
 """
+
+_MIGRATION_ADD_OWNER_ID = (
+    "ALTER TABLE chat_sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''"
+)
 
 
 @dataclass
@@ -51,12 +56,20 @@ def _connect(db_path: Path) -> sqlite3.Connection:
 class SessionStore:
     """Persists chat sessions and messages in the shared EvidenceStore SQLite DB."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, owner_id: str | None = None) -> None:
         self.db_path = db_path
+        # Default owner_id to a process-level token if not provided
+        self.owner_id = owner_id if owner_id is not None else str(uuid.uuid4())
         conn = _connect(db_path)
         try:
             conn.executescript(CHAT_SCHEMA)
             conn.commit()
+            # Migrate: add owner_id column if missing (pre-WS8 databases)
+            try:
+                conn.execute(_MIGRATION_ADD_OWNER_ID)
+                conn.commit()
+            except sqlite3.OperationalError:
+                pass  # Column already exists
         finally:
             conn.close()
 
@@ -68,8 +81,8 @@ class SessionStore:
         conn = _connect(self.db_path)
         try:
             conn.execute(
-                "INSERT INTO chat_sessions (id, name, engagement_id, model, created_at) VALUES (?,?,?,?,?)",
-                (sid, name, engagement_id, model, now),
+                "INSERT INTO chat_sessions (id, name, engagement_id, model, created_at, owner_id) VALUES (?,?,?,?,?,?)",
+                (sid, name, engagement_id, model, now, self.owner_id),
             )
             conn.commit()
         finally:
@@ -86,7 +99,8 @@ class SessionStore:
         conn = _connect(self.db_path)
         try:
             row = conn.execute(
-                "SELECT * FROM chat_sessions WHERE id = ?", (session_id,)
+                "SELECT * FROM chat_sessions WHERE id = ? AND owner_id = ?",
+                (session_id, self.owner_id),
             ).fetchone()
             if row is None:
                 return None
@@ -106,7 +120,8 @@ class SessionStore:
         conn = _connect(self.db_path)
         try:
             rows = conn.execute(
-                "SELECT * FROM chat_sessions ORDER BY created_at DESC"
+                "SELECT * FROM chat_sessions WHERE owner_id = ? ORDER BY created_at DESC",
+                (self.owner_id,),
             ).fetchall()
         finally:
             conn.close()

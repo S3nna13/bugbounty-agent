@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
+from BUGBOUNTY_AGENT.tools.validators import validate_ports
 
 
 def run_naabu(
@@ -36,6 +37,7 @@ def run_naabu(
     Requires: naabu on PATH (go install github.com/projectdiscovery/naabu/v2/cmd/naabu@latest)
     Also requires: libpcap (brew install libpcap on macOS)
     """
+    ports = validate_ports(ports)
     exe = which_or_raise("naabu")
     out = out_dir / "naabu.jsonl"
     err = out_dir / "naabu.err"

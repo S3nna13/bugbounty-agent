@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/training/collector.py
+# hypothesis_version: 6.151.10
+
+[500, 'label', 'platform', 'severity', 'text', 'unknown', 'utf-8', 'w']

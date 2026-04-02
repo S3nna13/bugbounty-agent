@@ -116,12 +116,12 @@ class ContainerExecutor:
             except Exception as kill_exc:
                 logger.warning("container_kill_failed: %s", kill_exc)
             raise TimeoutError(f"Tool timed out after {timeout}s") from exc
-        except FileNotFoundError:
+        except FileNotFoundError as exc:
             if not self.allow_host_fallback:
                 raise RuntimeError(
                     "Docker is not available and host fallback is disabled. "
                     "Set allow_host_fallback=True to allow host execution."
-                )
+                ) from exc
             logger.warning("docker_not_available: falling back to host execution")
             return self._run_host(argv, timeout=timeout, env=safe_env)
 

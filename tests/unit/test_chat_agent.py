@@ -152,7 +152,10 @@ def test_load_scope_creates_engagement(tmp_store, tmp_path) -> None:
         model="claude-opus-4-6",
     )
 
-    scope_file = tmp_path / "scope.yaml"
+    # Scope file must be inside an allowed directory (C11 path traversal fix)
+    scopes_dir = tmp_path / "scopes"
+    scopes_dir.mkdir(exist_ok=True)
+    scope_file = scopes_dir / "scope.yaml"
     scope_file.write_text(
         "name: test\ndomains:\n  - example.com\n"
         "allow_tools:\n  - subfinder\n  - httpx\n",

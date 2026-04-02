@@ -45,11 +45,8 @@ class RunNucleiTool(BaseModel):
 
 
 class ListFindingsTool(BaseModel):
-    """List findings from the active or a specified engagement."""
+    """List findings from the active engagement."""
 
-    engagement_id: str | None = Field(
-        default=None, description="Engagement ID (uses active if omitted)"
-    )
     min_severity: str = Field(default="low", description="Minimum severity: info/low/medium/high/critical")
 
 

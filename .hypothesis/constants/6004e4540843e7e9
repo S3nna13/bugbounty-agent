@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/reporting/pdf.py
+# hypothesis_version: 6.151.10
+
+['fenced_code', 'pdf_exported path=%s', 'tables']

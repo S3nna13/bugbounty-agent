@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/safety/redteam.py
+# hypothesis_version: 6.151.10
+
+[2000000, 'action', 'api_key_leak', 'audit', 'block', 'blocked', 'credential_leak', 'destructive_cmd', 'jwt_in_output', 'obfuscated_payload', 'ok', 'oob_callback_hit', 'output_too_large', 'private_key', 'reason', 'remote_exec', 'sensitive_file', 'sql_in_output', 'stack_trace_leak', 'suspicious_pattern', 'trim', 'truncate', 'warn']

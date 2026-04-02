@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/rag/retrieve.py
+# hypothesis_version: 6.151.10
+
+[0.6, 1.0, '*.md', 'all-MiniLM-L6-v2', 'chroma_index', 'cosine', 'cwe_snippets', 'distances', 'documents', 'hnsw:space', 'ids', 'snippets', 'utf-8']

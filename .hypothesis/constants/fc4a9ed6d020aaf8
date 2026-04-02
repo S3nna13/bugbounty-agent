@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/screenshot.py
+# hypothesis_version: 6.151.10
+
+[600.0, '--screenshot-path', '--threads', '-f', 'file', 'gowitness', 'gowitness.err', 'gowitness.stdout', 'scan', 'screenshots']

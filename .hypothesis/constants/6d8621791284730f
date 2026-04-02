@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/observability.py
+# hypothesis_version: 6.151.10
+
+[0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120, 300, 600, 9090, 'LLM request latency', 'LLM requests', 'bb_findings_total', 'error_type', 'model', 'operation', 'outcome', 'severity', 'tool']
