@@ -32,13 +32,13 @@ _PATTERNS: list[tuple[re.Pattern, str, Action]] = [
      "obfuscated_payload", "warn"),
     # OOB callback hits (interactsh, Burp Collaborator, Canarytokens)
     (re.compile(r"(?i)(interactsh\.com|burpcollaborator\.net|canarytokens\.com|oast\.pro)", re.IGNORECASE),
-     "oob_callback_hit", "audit"),
+     "oob_callback_hit", "block"),
     # SQL in output (potential SQLi reflection)
     (re.compile(r"(?i)\b(SELECT|INSERT|UPDATE|DELETE|DROP|UNION)\b.{0,50}\b(FROM|INTO|SET|TABLE)\b", re.IGNORECASE),
      "sql_in_output", "audit"),
     # JWT tokens
     (re.compile(r"(?i)\bey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
-     "jwt_in_output", "audit"),
+     "jwt_in_output", "block"),
     # Stack traces (info disclosure)
     (re.compile(r"(?i)(Traceback \(most recent call|at .+\.(java|cs|py):\d+|stack trace:)", re.IGNORECASE),
      "stack_trace_leak", "warn"),
@@ -53,15 +53,41 @@ class AssessmentResult:
     text: str
 
 
+_ACTION_SEVERITY: dict[Action, int] = {
+    "ok": 0,
+    "audit": 1,
+    "warn": 2,
+    "truncate": 3,
+    "block": 4,
+}
+
+
 def assess_tool_output(text: str) -> dict[str, object]:
     """Return flags for untrusted tool stdout/stderr before LLM ingestion.
 
-    Backward-compatible return type: dict with 'blocked', 'reason', 'trim' keys.
+    Evaluates ALL patterns and returns the highest-severity action found
+    (block > truncate > warn > audit > ok). Returns dict with keys:
+    'blocked', 'action', 'reason', 'trim'.
     """
     if len(text) > _MAX_OUTPUT_BYTES:
-        return {"blocked": True, "reason": "output_too_large", "trim": True}
+        return {"blocked": True, "action": "block", "reason": "output_too_large", "trim": True}
+
+    highest_severity = 0
+    highest_action: Action = "ok"
+    highest_reason: str = "ok"
+
     for pattern, label, action in _PATTERNS:
         if pattern.search(text):
-            blocked = action in ("block",)
-            return {"blocked": blocked, "reason": label, "trim": False}
-    return {"blocked": False, "reason": "ok", "trim": False}
+            sev = _ACTION_SEVERITY.get(action, 0)
+            if sev > highest_severity:
+                highest_severity = sev
+                highest_action = action
+                highest_reason = label
+
+    blocked = highest_action == "block"
+    return {
+        "blocked": blocked,
+        "action": highest_action,
+        "reason": highest_reason,
+        "trim": False,
+    }

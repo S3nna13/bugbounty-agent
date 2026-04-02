@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import re
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
+
+logger = logging.getLogger(__name__)
 
 
 class RateLimits(BaseModel):
@@ -128,17 +132,64 @@ class ScopeManifest(BaseModel):
         return cls.model_validate(data)
 
 
+def _is_ip(host: str) -> bool:
+    """Check if host is an IP address (v4 or v6) without splitting on ':'."""
+    try:
+        ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def _strip_port(host: str) -> str:
+    """Strip port from host, handling IPv6 bracket notation correctly."""
+    # Handle [::1]:8080 style
+    if host.startswith("["):
+        bracket_end = host.find("]")
+        if bracket_end != -1:
+            return host[1:bracket_end]
+        return host[1:]  # malformed but best-effort
+    # Only strip port for non-IPv6 bare addresses
+    try:
+        addr = ip_address(host)
+        # It's a valid IP with no port — return as-is
+        return str(addr)
+    except ValueError:
+        pass
+    # Not a valid IP — safe to split on last ':' for host:port
+    if ":" in host and not host.count(":") > 1:
+        return host.rsplit(":", 1)[0]
+    return host
+
+
 def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
     """Return True if host is covered by domains/hosts/cidrs (simple check)."""
-    h = host.lower().split(":")[0]
+    h = _strip_port(host).lower()
+
     if h in {x.lower() for x in manifest.hosts}:
         return True
     for d in manifest.domains:
         if h == d or h.endswith("." + d):
             return True
-    # CIDR check omitted for MVP — require explicit host listing for IPs
-    if h in {c.split("/")[0] for c in manifest.cidrs}:
-        return True
+
+    # CIDR membership check (supports both IPv4 and IPv6)
+    for cidr in manifest.cidrs:
+        try:
+            if ip_address(h) in ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+
+    # Check out_of_scope_patterns — if host matches any, deny
+    for pat in manifest.out_of_scope_patterns:
+        try:
+            compiled = re.compile(pat)
+        except re.error as exc:
+            logger.warning("Skipping invalid out_of_scope_patterns regex %r: %s", pat, exc)
+            continue
+        if compiled.search(h):
+            return False
+
     return False
 
 
