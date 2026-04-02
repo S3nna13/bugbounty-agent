@@ -29,6 +29,9 @@ from BUGBOUNTY_AGENT.tools.adapters.screenshot import run_gowitness
 from BUGBOUNTY_AGENT.tools.adapters.recon import run_httpx, run_subfinder
 from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei, run_semgrep, run_trivy_fs
 from BUGBOUNTY_AGENT.tools.adapters.secrets import run_gitleaks
+from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox
+from BUGBOUNTY_AGENT.tools.adapters.sqli import run_sqlmap
+from BUGBOUNTY_AGENT.tools.adapters.graphql import run_graphql_cop, detect_graphql_endpoints
 from BUGBOUNTY_AGENT.tools.adapters.zap_scan import run_zap_passive_spider
 
 
@@ -271,6 +274,66 @@ def make_scan_node(ctx: RunContext):
             steps.append("nuclei_ok")
         except FileNotFoundError as e:
             steps.append(f"nuclei_skip:{e}")
+
+        # Dalfox XSS — only when xss_enabled and active_approved
+        if (manifest.xss_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "dalfox", steps)):
+            wd_xss = ctx.data_dir / "dalfox"
+            wd_xss.mkdir(parents=True, exist_ok=True)
+            try:
+                dr = run_dalfox(urls, wd_xss)
+                ctx.store.add_tool_run(
+                    ctx.engagement_id, "dalfox",
+                    " ".join(dr.argv)[:500],
+                    dr.exit_code, dr.stdout_path, dr.stderr_path, dr.duration_ms,
+                )
+                steps.append("dalfox_ok")
+            except FileNotFoundError as e:
+                steps.append(f"dalfox_skip:{e}")
+
+        # sqlmap SQLi — only when sqli_enabled and active_approved
+        if (manifest.sqli_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "sqlmap", steps)):
+            wd_sqli = ctx.data_dir / "sqlmap"
+            wd_sqli.mkdir(parents=True, exist_ok=True)
+            try:
+                sr = run_sqlmap(urls, wd_sqli, level=manifest.sqli_level, risk=manifest.sqli_level)
+                ctx.store.add_tool_run(
+                    ctx.engagement_id, "sqlmap",
+                    " ".join(sr.argv)[:500],
+                    sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms,
+                )
+                steps.append("sqlmap_ok")
+            except FileNotFoundError as e:
+                steps.append(f"sqlmap_skip:{e}")
+
+        # graphql-cop — auto-detect GraphQL endpoints, run when graphql_enabled
+        if (manifest.graphql_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "graphql-cop", steps)):
+            all_urls = urls.read_text(encoding="utf-8", errors="replace").splitlines()
+            gql_endpoints = detect_graphql_endpoints([u.strip() for u in all_urls if u.strip()])
+            for ep in gql_endpoints[:5]:  # cap at 5 to avoid time blowout
+                wd_gql = ctx.data_dir / "graphql"
+                wd_gql.mkdir(parents=True, exist_ok=True)
+                try:
+                    gr = run_graphql_cop(ep, wd_gql)
+                    ctx.store.add_tool_run(
+                        ctx.engagement_id, "graphql-cop",
+                        " ".join(gr.argv)[:500],
+                        gr.exit_code, gr.stdout_path, gr.stderr_path, gr.duration_ms,
+                    )
+                    steps.append(f"graphql_cop_ok:{ep}")
+                except FileNotFoundError as e:
+                    steps.append(f"graphql_cop_skip:{e}")
+                    break
+
         state["steps"] = steps
         return state
 
@@ -344,6 +407,18 @@ def make_sast_node(ctx: RunContext):
                 )
             except FileNotFoundError as e:
                 steps.append(f"gitleaks_skip:{e}")
+        if guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "trufflehog", steps):
+            try:
+                from BUGBOUNTY_AGENT.tools.adapters.secrets import run_trufflehog
+                thr = run_trufflehog(cp, wd)
+                ctx.store.add_tool_run(
+                    ctx.engagement_id, "trufflehog",
+                    " ".join(thr.argv)[:500],
+                    thr.exit_code, thr.stdout_path, thr.stderr_path, thr.duration_ms,
+                )
+                steps.append("trufflehog_ok")
+            except FileNotFoundError as e:
+                steps.append(f"trufflehog_skip:{e}")
         steps.append("sast_attempted")
         return {"steps": steps}
 
@@ -427,6 +502,19 @@ def make_report_node(ctx: RunContext):
                 findings = enriched
             except Exception:
                 pass  # Never fail report generation due to threat intel errors
+
+        # CVE intelligence enrichment (NVD + EPSS + CISA KEV)
+        if ctx.manifest.nvd_enabled or ctx.manifest.epss_enabled or ctx.manifest.kev_enabled:
+            try:
+                from BUGBOUNTY_AGENT.intel.engine import CVEIntelEngine
+                intel_engine = CVEIntelEngine(
+                    kev_enabled=ctx.manifest.kev_enabled,
+                    epss_enabled=ctx.manifest.epss_enabled,
+                    nvd_enabled=ctx.manifest.nvd_enabled,
+                )
+                findings = intel_engine.bulk_enrich(findings)
+            except Exception:
+                pass  # Never fail report generation due to intel errors
 
         for f in findings:
             ctx.store.add_finding(f)
