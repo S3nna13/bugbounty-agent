@@ -43,8 +43,19 @@ def guard_tool(
             td = policy.check_target(scope_target)
         except Exception as exc:
             logger.warning("Scope check raised for target %r: %s", scope_target, exc)
-            td = None
-        if td is not None and not td.allowed:
+            reason = f"scope_check_error:{scope_target}:{exc}"
+            steps.append(reason)
+            audit.append(
+                "target_denied",
+                {
+                    "tool": tool_name,
+                    "target": scope_target,
+                    "reason": f"scope_check_error:{exc}",
+                    "engagement_id": engagement_id,
+                },
+            )
+            return False
+        if not td.allowed:
             reason = f"target_denied:{scope_target}:{td.reason}"
             steps.append(reason)
             audit.append(

@@ -105,6 +105,7 @@ class ScopeManifest(BaseModel):
     xss_enabled: bool = Field(default=False, description="Run Dalfox XSS scanner (active_approved only)")
     sqli_enabled: bool = Field(default=False, description="Run sqlmap SQL injection scanner (active_approved only)")
     sqli_level: int = Field(default=2, ge=1, le=3, description="sqlmap --level cap (max 3)")
+    sqli_risk: int = Field(default=2, ge=1, le=3, description="sqlmap --risk cap (max 3)")
     graphql_enabled: bool = Field(default=False, description="Run graphql-cop + InQL on detected GraphQL endpoints")
     # v5 intel flags
     nvd_enabled: bool = Field(default=False, description="Enrich findings with NVD CVE data")
@@ -182,6 +183,11 @@ def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
     """Return True if host is covered by domains/hosts/cidrs (simple check)."""
     h = _strip_port(host).lower()
 
+    # Check out_of_scope_patterns FIRST — if host matches any, deny immediately
+    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
+        if compiled.search(h):
+            return False
+
     if h in {x.lower() for x in manifest.hosts}:
         return True
     for d in manifest.domains:
@@ -196,11 +202,6 @@ def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
         except ValueError:
             continue
 
-    # Check out_of_scope_patterns — if host matches any, deny
-    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
-        if compiled.search(h):
-            return False
-
     return False
 
 
@@ -214,6 +215,9 @@ def url_in_scope(manifest: ScopeManifest, url: str) -> bool:
     except Exception:
         return False
     if not host:
+        return False
+    # M1: Only allow http, https, ws, wss schemes
+    if u.scheme not in ("http", "https", "ws", "wss"):
         return False
     if not host_in_scope(manifest, host):
         return False

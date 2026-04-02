@@ -48,8 +48,8 @@ class PolicyEngine:
         """Unified target check: tries URL scope first, falls back to host scope."""
         if self.kill_switch_active():
             return PolicyDecision(allowed=False, reason="kill_switch_file_present")
-        # If it looks like a URL, use URL scope check
-        if "://" in target or "/" in target:
+        # If it looks like a URL, use URL scope check (but not bare CIDRs like 10.0.0.0/24)
+        if target.startswith(("http://", "https://", "ws://", "wss://")):
             return self.allow_target_url(target)
         return self.allow_target_host(target)
 
