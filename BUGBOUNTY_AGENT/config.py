@@ -72,6 +72,10 @@ try:
         intigriti_client_secret: str = Field(default="", description="Intigriti client secret")
         yeswehack_token: str = Field(default="", description="YesWeHack token")
 
+        # Observability
+        metrics_port: int = Field(default=9090, description="Prometheus metrics HTTP port (0=disabled)")
+        otlp_endpoint: str = Field(default="", description="OpenTelemetry OTLP gRPC endpoint")
+
         # Local LLM / fine-tuning settings
         ollama_base_url: str = Field(default="http://localhost:11434", description="Ollama base URL")
         hf_token: str = Field(default="", description="HuggingFace token")
@@ -104,6 +108,8 @@ except ImportError:
             self.bugcrowd_api_key = os.environ.get("BUGCROWD_API_KEY", "")
             self.intigriti_client_secret = os.environ.get("INTIGRITI_CLIENT_SECRET", "")
             self.yeswehack_token = os.environ.get("YESWEHACK_TOKEN", "")
+            self.metrics_port = int(os.environ.get("METRICS_PORT", "9090"))
+            self.otlp_endpoint = os.environ.get("OTLP_ENDPOINT", "")
             self.ollama_base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
             self.hf_token = os.environ.get("HF_TOKEN", "")
             self.finetune_base_model = os.environ.get("FINETUNE_BASE_MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct")
