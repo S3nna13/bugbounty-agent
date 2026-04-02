@@ -18,7 +18,9 @@ _SEVERITY_MAP = {"critical": "critical", "high": "high", "medium": "medium",
 
 def _finding_hash(finding: FindingRecord) -> str:
     """Compute a SHA-256 content hash for duplicate detection."""
-    content = f"{finding.title}:{finding.target}:{finding.severity}"
+    target = (finding.raw or {}).get("url", "")
+    severity = finding.severity_guess or ""
+    content = f"{finding.title}:{target}:{severity}"
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
@@ -93,7 +95,8 @@ class PlatformBridge:
         finding_h = _finding_hash(finding)
         for r in existing:
             # Build a comparable hash from the existing report fields
-            existing_content = f"{r.title}:{getattr(r, 'target', '')}:{r.severity}"
+            existing_target = getattr(r, 'url', '') or ''
+            existing_content = f"{r.title}:{existing_target}:{r.severity}"
             existing_h = hashlib.sha256(existing_content.encode("utf-8")).hexdigest()
             if existing_h == finding_h:
                 return True
