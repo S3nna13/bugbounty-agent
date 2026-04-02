@@ -322,7 +322,7 @@ class TestToolAllowlist:
     def test_unimplemented_tools_removed(self):
         from BUGBOUNTY_AGENT.tools.runner import TOOL_BINARY_ALLOWLIST
 
-        removed = {"nmap", "ffuf", "feroxbuster", "wfuzz", "amass", "theHarvester", "nikto"}
+        removed = {"nmap", "ffuf", "wfuzz", "amass", "theHarvester", "nikto"}
         for tool in removed:
             assert tool not in TOOL_BINARY_ALLOWLIST, \
                 f"{tool} should be removed from allowlist (no adapter)"

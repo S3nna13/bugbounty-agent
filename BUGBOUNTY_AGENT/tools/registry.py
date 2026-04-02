@@ -109,6 +109,31 @@ REGISTRY: dict[str, ToolSpec] = {
         frozenset({"network", "destructive"}),
         "Network scanning and service enumeration",
     ),
+    "interactsh-client": ToolSpec(
+        "interactsh-client",
+        frozenset({"network"}),
+        "OOB interaction server for blind vulnerability detection",
+    ),
+    "feroxbuster": ToolSpec(
+        "feroxbuster",
+        frozenset({"network"}),
+        "Directory and content brute-forcing",
+    ),
+    "schemathesis": ToolSpec(
+        "schemathesis",
+        frozenset({"network", "destructive"}),
+        "API fuzzing for OpenAPI and GraphQL schemas",
+    ),
+    "vulnhuntr": ToolSpec(
+        "vulnhuntr",
+        frozenset({"disk"}),
+        "LLM-powered zero-shot vulnerability discovery",
+    ),
+    "uncover": ToolSpec(
+        "uncover",
+        frozenset({"network"}),
+        "Asset discovery via Shodan, Censys, and Fofa",
+    ),
 }
 
 
