@@ -46,7 +46,7 @@ services:
       - NVD_API_KEY=${NVD_API_KEY:-}
       - CHAOS_API_KEY=${CHAOS_API_KEY:-}
       # v5 — Observability
-      - REDIS_URL=redis://redis:6379/0
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
       - METRICS_PORT=${METRICS_PORT:-9090}
       - OTLP_ENDPOINT=${OTLP_ENDPOINT:-}
     depends_on:
@@ -60,7 +60,7 @@ services:
       - bbnet
 
   zap:
-    image: ghcr.io/zaproxy/zaproxy:stable
+    image: ghcr.io/zaproxy/zaproxy:2.14.0
     command: >
       zap.sh -daemon
       -host 0.0.0.0
@@ -69,7 +69,7 @@ services:
       -config api.addrs.addr.name=.*
       -config api.addrs.addr.regex=true
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/JSON/core/view/version/"]
       interval: 10s
@@ -81,11 +81,11 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-changeme}
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -102,7 +102,7 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.enable-lifecycle'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     networks:
       - bbnet
 
@@ -114,7 +114,7 @@ services:
     volumes:
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
     networks:

@@ -10,23 +10,23 @@
 # ============================================================
 
 # ---- Stage 1: Go tool compilation ----
-FROM golang:1.21-bullseye AS go-tools
+FROM golang:1.21.13-bullseye AS go-tools
 
-# Install ProjectDiscovery tools
-RUN CGO_ENABLED=0 go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest && \
-    CGO_ENABLED=0 go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest && \
-    CGO_ENABLED=0 go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest && \
-    CGO_ENABLED=0 go install -v github.com/lc/gau/v2/cmd/gau@latest && \
-    CGO_ENABLED=0 go install -v github.com/sensepost/gowitness@latest && \
-    CGO_ENABLED=0 go install -v github.com/projectdiscovery/dnsx/cmd/dnsx@latest && \
-    CGO_ENABLED=0 go install -v github.com/projectdiscovery/katana/cmd/katana@latest
+# Install ProjectDiscovery tools — pinned to specific versions for reproducibility
+RUN CGO_ENABLED=0 go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@v2.6.6 && \
+    CGO_ENABLED=0 go install -v github.com/projectdiscovery/httpx/cmd/httpx@v1.6.6 && \
+    CGO_ENABLED=0 go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.2.4 && \
+    CGO_ENABLED=0 go install -v github.com/lc/gau/v2/cmd/gau@v2.2.3 && \
+    CGO_ENABLED=0 go install -v github.com/sensepost/gowitness@v2.5.1 && \
+    CGO_ENABLED=0 go install -v github.com/projectdiscovery/dnsx/cmd/dnsx@v1.1.6 && \
+    CGO_ENABLED=0 go install -v github.com/projectdiscovery/katana/cmd/katana@v1.1.0
 
 # naabu requires libpcap headers for CGO
 RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev && \
-    go install -v github.com/projectdiscovery/naabu/v2/cmd/naabu@latest
+    go install -v github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.3.1
 
 # ---- Stage 2: SAST tools ----
-FROM python:3.11-slim-bullseye AS sast-tools
+FROM python:3.11.9-slim-bullseye AS sast-tools
 
 # trivy
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && \
@@ -51,7 +51,7 @@ RUN curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v
     | tar -xz -C /usr/local/bin trufflehog
 
 # ---- Stage 3: Application ----
-FROM python:3.11-slim-bullseye AS app
+FROM python:3.11.9-slim-bullseye AS app
 
 LABEL org.opencontainers.image.title="bb-agent" \
       org.opencontainers.image.description="Policy-gated bug-bounty AI agent" \
