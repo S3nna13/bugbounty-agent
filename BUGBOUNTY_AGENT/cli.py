@@ -153,10 +153,10 @@ def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
     from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
     adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
     }
     scope_data = adapters[platform].sync_scope(program)
     click.echo(f"Synced scope from {platform}/{program}: {scope_data}")
@@ -184,10 +184,10 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
                        "intigriti": "intigriti", "yeswehack": "yeswehack"}
     s = get_settings()
     adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
     }
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
@@ -233,10 +233,10 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
                        "intigriti": "intigriti", "yeswehack": "yeswehack"}
     s = get_settings()
     adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),
+        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret.get_secret_value()),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),
     }
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
@@ -300,7 +300,7 @@ def finetune_cmd(base_model: str, samples: int, hub_repo: str | None,
     exported = collector.export_jsonl(out)
     click.echo(f"Exported {exported} samples to {out}")
     repo = hub_repo or f"bb-agent/triage-{base_model.split('/')[-1]}"
-    ft = FineTuner(hf_token=s.hf_token, base_model=base_model)
+    ft = FineTuner(hf_token=s.hf_token.get_secret_value(), base_model=base_model)
     job_id = ft.launch(out, hub_repo=repo)
     if job_id:
         click.echo(f"Fine-tuning job launched: {job_id}")
@@ -359,7 +359,7 @@ def eval_cmd(suite: str, model_backend: str, compare: str | None) -> None:
     s = get_settings()
     # None → EvalHarness uses keyword-match heuristic fallback (see EvalHarness._predict)
     router = ModelRouter(ollama_base_url=s.ollama_base_url,
-                         anthropic_api_key=s.anthropic_api_key,
+                         anthropic_api_key=s.anthropic_api_key.get_secret_value(),
                          model=s.default_model) if model_backend == "local" else None
     harness = EvalHarness(model_router=router, model_label=model_backend)
     if suite == "cyberseqeval":

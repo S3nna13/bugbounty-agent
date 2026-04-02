@@ -18,10 +18,17 @@ from BUGBOUNTY_AGENT.evidence.models import (
 )
 
 
+import logging as _logging
+
+_logger = _logging.getLogger(__name__)
+
+
 def _connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
     return conn
 
 
@@ -335,8 +342,8 @@ class EvidenceStore:
                 conn.commit()
             finally:
                 conn.close()
-        except Exception:
-            pass  # duplicate platform_report_id — already submitted
+        except Exception as exc:
+            _logger.warning("add_platform_report failed (possibly duplicate): %s", exc)
 
     def update_platform_report_status(self, platform_report_id: str, status: str) -> None:
         import datetime
