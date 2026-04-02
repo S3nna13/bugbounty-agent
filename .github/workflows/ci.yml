@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: 'pip'
       - name: Install
         run: pip install -e ".[dev]"
 
@@ -32,12 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run Semgrep SAST
-        uses: returntosender/semgrep-action@v1
+      - uses: actions/setup-python@v5
         with:
-          config: auto
-        env:
-          SEMGREP_RULES: p/python p/security-audit p/owasp-top-ten
+          python-version: "3.11"
+          cache: 'pip'
+      - name: Install and run Semgrep
+        run: |
+          pip install semgrep
+          semgrep --config auto --config p/python --config p/security-audit --config p/owasp-top-ten .
 
   gitleaks:
     runs-on: ubuntu-latest

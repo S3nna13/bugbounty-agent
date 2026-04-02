@@ -1,4 +1,4 @@
-.PHONY: install test test-cov lint typecheck docker-build docker-up clean help-cli
+.PHONY: install test test-cov lint format typecheck docker-build docker-up clean help-cli
 
 install:
 	uv pip install -e ".[dev]"
@@ -11,6 +11,9 @@ test-cov:
 
 lint:
 	ruff check BUGBOUNTY_AGENT/ tests/
+
+format:
+	ruff format BUGBOUNTY_AGENT/ tests/
 
 typecheck:
 	mypy BUGBOUNTY_AGENT/ --ignore-missing-imports

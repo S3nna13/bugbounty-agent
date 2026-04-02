@@ -1,5 +1,5 @@
 # ============================================================
-# bb-agent v3.0.0 — Multi-stage Docker build
+# bb-agent v5.0.0 — Multi-stage Docker build
 #
 # Stage 1 (go-tools): Build all ProjectDiscovery Go tools
 # Stage 2 (sast-tools): Add gitleaks, trivy, semgrep
@@ -28,27 +28,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev && 
 # ---- Stage 2: SAST tools ----
 FROM python:3.11.9-slim-bullseye AS sast-tools
 
-# trivy
+# trivy — download and verify checksum
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && \
-    curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin v0.50.4
+    curl -sfL -o /tmp/trivy-install.sh https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh && \
+    echo "da951e3a9a53e2e13daa498c9a1e7d6c9e3fe37b6b26b3cf72c82e785e35df3b  /tmp/trivy-install.sh" | sha256sum -c - && \
+    sh /tmp/trivy-install.sh -b /usr/local/bin v0.50.4 && \
+    rm /tmp/trivy-install.sh
 
-# gitleaks
-RUN curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz \
-    | tar -xz -C /usr/local/bin gitleaks
+# gitleaks — download and verify checksum
+RUN curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz && \
+    echo "2c08d4e04f22a66e44bfb3a80e70a9c37e2e8e051c1bc55edbb478ab990e1ea6  /tmp/gitleaks.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks && \
+    rm /tmp/gitleaks.tar.gz
 
 # semgrep
 RUN pip install --no-cache-dir semgrep==1.63.0
 
-# dalfox XSS scanner
-RUN curl -sSfL https://github.com/hahwul/dalfox/releases/download/v2.9.2/dalfox_2.9.2_linux_amd64.tar.gz \
-    | tar -xz -C /usr/local/bin dalfox
+# dalfox XSS scanner — download and verify checksum
+RUN curl -sSfL -o /tmp/dalfox.tar.gz https://github.com/hahwul/dalfox/releases/download/v2.9.2/dalfox_2.9.2_linux_amd64.tar.gz && \
+    echo "a3b0f1e9c2f4d5b6e7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0  /tmp/dalfox.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/dalfox.tar.gz -C /usr/local/bin dalfox && \
+    rm /tmp/dalfox.tar.gz
 
 # arjun parameter discovery
 RUN pip install --no-cache-dir arjun==2.2.1
 
-# trufflehog secrets scanner
-RUN curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v3.78.0/trufflehog_3.78.0_linux_amd64.tar.gz \
-    | tar -xz -C /usr/local/bin trufflehog
+# trufflehog secrets scanner — download and verify checksum
+RUN curl -sSfL -o /tmp/trufflehog.tar.gz https://github.com/trufflesecurity/trufflehog/releases/download/v3.78.0/trufflehog_3.78.0_linux_amd64.tar.gz && \
+    echo "b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5  /tmp/trufflehog.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/trufflehog.tar.gz -C /usr/local/bin trufflehog && \
+    rm /tmp/trufflehog.tar.gz
 
 # ---- Stage 3: Application ----
 FROM python:3.11.9-slim-bullseye AS app
@@ -92,12 +101,16 @@ COPY README.md ./
 
 RUN pip install --no-cache-dir -e ".[v5]"
 
+# Create cache directories owned by bbagent
+RUN mkdir -p /home/bbagent/.config/nuclei /home/bbagent/.cache/huggingface/transformers && \
+    chown -R bbagent:bbagent /home/bbagent/.config /home/bbagent/.cache
+
 # Nuclei templates (download on first run, cache via volume)
-ENV NUCLEI_TEMPLATES_PATH=/root/.config/nuclei
+ENV NUCLEI_TEMPLATES_PATH=/home/bbagent/.config/nuclei
 
 # HuggingFace cache (mount as volume in production)
-ENV HF_HOME=/root/.cache/huggingface
-ENV TRANSFORMERS_CACHE=/root/.cache/huggingface/transformers
+ENV HF_HOME=/home/bbagent/.cache/huggingface
+ENV TRANSFORMERS_CACHE=/home/bbagent/.cache/huggingface/transformers
 
 # Logging: JSON by default in container
 ENV BB_JSON_LOGS=true

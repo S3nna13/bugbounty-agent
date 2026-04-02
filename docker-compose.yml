@@ -1,6 +1,4 @@
-version: "3.9"
-
-# bb-agent v3.0.0 — Docker Compose stack
+# bb-agent v5.0.0 — Docker Compose stack
 #
 # Services:
 #   bb-agent  — main scanning agent (uses all ProjectDiscovery tools)
@@ -25,9 +23,9 @@ services:
       # Code to scan (read-only, for SAST)
       - ./code:/workspace/code:ro
       # HuggingFace model cache (persist across runs)
-      - hf-cache:/root/.cache/huggingface
+      - hf-cache:/home/bbagent/.cache/huggingface
       # Nuclei template cache
-      - nuclei-templates:/root/.config/nuclei
+      - nuclei-templates:/home/bbagent/.config/nuclei
     environment:
       # LLM
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
@@ -71,8 +69,13 @@ services:
       -host 0.0.0.0
       -port 8080
       -config api.key=${ZAP_API_KEY:?Set ZAP_API_KEY in .env}
-      -config api.addrs.addr.name=.*
-      -config api.addrs.addr.regex=true
+      -config api.addrs.addr.name=bb-agent
+      -config api.addrs.addr.regex=false
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -111,6 +114,7 @@ services:
           cpus: '0.5'
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -129,7 +133,7 @@ services:
           memory: 512M
           cpus: '0.5'
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana-data:/var/lib/grafana
