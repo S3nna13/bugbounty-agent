@@ -13,6 +13,14 @@ from pydantic import BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
 
+# Try Rust extension first (ReDoS-proof, faster), fall back to Python
+try:
+    from bb_scope import host_in_scope as _rust_host_in_scope
+    from bb_scope import url_in_scope as _rust_url_in_scope
+    _USE_RUST_SCOPE = True
+except ImportError:
+    _USE_RUST_SCOPE = False
+
 
 class RateLimits(BaseModel):
     requests_per_second: float = Field(default=2.0, ge=0.1, le=1000.0)
@@ -181,6 +189,11 @@ def _strip_port(host: str) -> str:
 
 def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
     """Return True if host is covered by domains/hosts/cidrs (simple check)."""
+    if _USE_RUST_SCOPE:
+        return _rust_host_in_scope(
+            list(manifest.domains), list(manifest.hosts),
+            list(manifest.cidrs), list(manifest.out_of_scope_patterns), host
+        )
     h = _strip_port(host).lower()
 
     # Check out_of_scope_patterns FIRST — if host matches any, deny immediately
@@ -207,6 +220,11 @@ def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
 
 def url_in_scope(manifest: ScopeManifest, url: str) -> bool:
     """Best-effort URL scope check."""
+    if _USE_RUST_SCOPE:
+        return _rust_url_in_scope(
+            list(manifest.domains), list(manifest.hosts),
+            list(manifest.cidrs), list(manifest.out_of_scope_patterns), url
+        )
     from urllib.parse import urlparse
 
     try:
