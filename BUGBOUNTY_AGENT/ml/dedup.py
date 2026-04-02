@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
@@ -19,14 +20,20 @@ _COSINE_THRESHOLD = 0.92  # Findings with similarity > this are considered dupli
 
 # Module-level model cache — avoids reloading SentenceTransformer on every call
 _MODEL_CACHE: dict[str, Any] = {}
+_MODEL_LOCK = threading.Lock()
+
+_DEFAULT_EMBED_MODEL = "multi-qa-mpnet-base-dot-v1"
 
 
-def _get_model(model_name: str) -> Any:
-    """Return a cached SentenceTransformer instance."""
-    if model_name not in _MODEL_CACHE:
-        from sentence_transformers import SentenceTransformer  # type: ignore[import]
-        _MODEL_CACHE[model_name] = SentenceTransformer(model_name)
-    return _MODEL_CACHE[model_name]
+def _get_model(model_name: str = _DEFAULT_EMBED_MODEL) -> Any:
+    """Return a cached SentenceTransformer instance (thread-safe)."""
+    if model_name in _MODEL_CACHE:
+        return _MODEL_CACHE[model_name]
+    with _MODEL_LOCK:
+        if model_name not in _MODEL_CACHE:  # double-check
+            from sentence_transformers import SentenceTransformer  # type: ignore[import]
+            _MODEL_CACHE[model_name] = SentenceTransformer(model_name)
+        return _MODEL_CACHE[model_name]
 
 
 def deduplicate_findings(findings: list[FindingRecord]) -> list[FindingRecord]:
@@ -58,7 +65,9 @@ def _exact_dedup(findings: list[FindingRecord]) -> list[FindingRecord]:
     seen: set[str] = set()
     out: list[FindingRecord] = []
     for f in findings:
-        h = hashlib.sha256(f"{f.title}\n{f.description}".encode()).hexdigest()
+        norm_title = f.title.strip().casefold()
+        norm_desc = f.description.strip().casefold()
+        h = hashlib.sha256(f"{norm_title}\n{norm_desc}".encode()).hexdigest()
         if h not in seen:
             seen.add(h)
             out.append(f)
@@ -113,7 +122,7 @@ def _semantic_dedup(findings: list[FindingRecord]) -> list[FindingRecord]:
     except ImportError:
         return findings
 
-    model = _get_model("all-MiniLM-L6-v2")
+    model = _get_model(_DEFAULT_EMBED_MODEL)
     texts = [f"{f.title} {f.description[:500]}" for f in findings]
 
     try:

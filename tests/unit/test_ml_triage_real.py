@@ -122,7 +122,7 @@ def test_enrich_finding_adds_ml_key() -> None:
     enriched = enrich_finding_with_ml(finding)
     assert "ml" in enriched.raw
     assert "entities" in enriched.raw["ml"]
-    assert "vuln_score" in enriched.raw["ml"]
+    assert "entity_density" in enriched.raw["ml"]
 
 
 def test_enrich_finding_preserves_original() -> None:

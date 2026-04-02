@@ -108,7 +108,7 @@ def sarif_to_finding_records(
     """Convert SARIF document to FindingRecord list."""
     # Check SARIF version
     sarif_version = data.get("version")
-    if sarif_version != "2.1.0":
+    if not isinstance(sarif_version, str) or not sarif_version.startswith("2.1"):
         raise ValueError(f"Unsupported SARIF version: {sarif_version}")
 
     runs = data.get("runs")

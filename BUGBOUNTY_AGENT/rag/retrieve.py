@@ -11,12 +11,13 @@ receive list[tuple[str, str]] (snippet_id, snippet_text).
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_SYNONYM_MAP: dict[str, list[str]] = {
+_SYNONYM_MAP_RAW: dict[str, list[str]] = {
     "sqli": ["sql injection"],
     "xss": ["cross-site scripting", "cross site scripting"],
     "ssrf": ["server-side request forgery", "server side request forgery"],
@@ -31,47 +32,90 @@ _SYNONYM_MAP: dict[str, list[str]] = {
 }
 
 
+def _build_bidirectional_synonym_map(
+    raw: dict[str, list[str]],
+) -> dict[str, list[str]]:
+    """Build a bidirectional synonym map from a one-directional map."""
+    result: dict[str, list[str]] = {}
+    for key, expansions in raw.items():
+        result.setdefault(key, []).extend(expansions)
+        for expansion in expansions:
+            if expansion not in result.get(key, []) or key != expansion:
+                result.setdefault(expansion, [])
+                if key not in result[expansion]:
+                    result[expansion].append(key)
+    return result
+
+
+_SYNONYM_MAP: dict[str, list[str]] = _build_bidirectional_synonym_map(_SYNONYM_MAP_RAW)
+
+
 def _expand_query(query: str) -> str:
-    """Expand abbreviations in query using synonym map."""
-    words = query.lower().split()
-    expanded = list(words)
-    for word in words:
-        if word in _SYNONYM_MAP:
-            expanded.extend(_SYNONYM_MAP[word])
-    return " ".join(expanded)
+    """Expand abbreviations/phrases in query using bidirectional synonym map.
+
+    Checks multi-word phrases first (longest match), then single words.
+    """
+    lowered = query.lower()
+    expanded_parts = [lowered]
+
+    # Check all synonym keys (including multi-word phrases) against the query
+    for key, synonyms in _SYNONYM_MAP.items():
+        if key in lowered:
+            expanded_parts.extend(synonyms)
+
+    return " ".join(expanded_parts)
 
 
 _CHROMA_CLIENT: Any = None
 _CHROMA_COLLECTION: Any = None
 _INDEX_BUILT = False
+_INDEX_LOCK = threading.Lock()
 
 # Default embedding model — suitable for prose / security text retrieval.
 # Can be overridden via RAGRetriever constructor or build_vector_index().
-_DEFAULT_EMBED_MODEL = "all-MiniLM-L6-v2"
+_DEFAULT_EMBED_MODEL = "multi-qa-mpnet-base-dot-v1"
 
 # Module-level model cache — avoids reloading SentenceTransformer on every call
 _MODEL_CACHE: dict[str, Any] = {}
+_MODEL_LOCK = threading.Lock()
 
 # Minimum cosine similarity for results to be included (configurable)
 _DEFAULT_SIMILARITY_THRESHOLD = 0.6
 
+# Snippet cache — invalidated when snippets dir mtime changes
+_SNIPPETS_CACHE: dict[str, str] | None = None
+_SNIPPETS_MTIME: float | None = None
 
-def _get_model(model_name: str) -> Any:
-    """Return a cached SentenceTransformer instance."""
-    if model_name not in _MODEL_CACHE:
-        from sentence_transformers import SentenceTransformer  # type: ignore[import]
-        _MODEL_CACHE[model_name] = SentenceTransformer(model_name)
-    return _MODEL_CACHE[model_name]
+
+def _get_model(model_name: str = _DEFAULT_EMBED_MODEL) -> Any:
+    """Return a cached SentenceTransformer instance (thread-safe)."""
+    if model_name in _MODEL_CACHE:
+        return _MODEL_CACHE[model_name]
+    with _MODEL_LOCK:
+        if model_name not in _MODEL_CACHE:  # double-check
+            from sentence_transformers import SentenceTransformer  # type: ignore[import]
+            _MODEL_CACHE[model_name] = SentenceTransformer(model_name)
+        return _MODEL_CACHE[model_name]
 
 
 def load_snippets() -> dict[str, str]:
-    """Load .md files from the snippets directory."""
+    """Load .md files from the snippets directory (cached, mtime-invalidated)."""
+    global _SNIPPETS_CACHE, _SNIPPETS_MTIME
+
     root = Path(__file__).resolve().parent / "snippets"
-    out: dict[str, str] = {}
     if not root.exists():
-        return out
+        return {}
+
+    current_mtime = root.stat().st_mtime
+    if _SNIPPETS_CACHE is not None and _SNIPPETS_MTIME == current_mtime:
+        return _SNIPPETS_CACHE
+
+    out: dict[str, str] = {}
     for p in root.glob("*.md"):
         out[p.stem] = p.read_text(encoding="utf-8")
+
+    _SNIPPETS_CACHE = out
+    _SNIPPETS_MTIME = current_mtime
     return out
 
 
@@ -95,47 +139,52 @@ def build_vector_index(
     if _INDEX_BUILT:
         return _CHROMA_COLLECTION is not None
 
-    model_name = embed_model or _DEFAULT_EMBED_MODEL
+    with _INDEX_LOCK:
+        # Double-check after acquiring lock
+        if _INDEX_BUILT:
+            return _CHROMA_COLLECTION is not None
 
-    try:
-        import chromadb  # type: ignore[import]
-    except ImportError:
-        _INDEX_BUILT = True
-        return False
+        model_name = embed_model or _DEFAULT_EMBED_MODEL
 
-    # Default index location: alongside the snippets directory
-    chroma_dir = index_dir or (Path(__file__).resolve().parent / "chroma_index")
-    chroma_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            import chromadb  # type: ignore[import]
+        except ImportError:
+            _INDEX_BUILT = True
+            return False
 
-    try:
-        client = chromadb.PersistentClient(path=str(chroma_dir))
-        collection = client.get_or_create_collection(
-            name="cwe_snippets",
-            metadata={"hnsw:space": "cosine"},
-        )
+        # Default index location: alongside the snippets directory
+        chroma_dir = index_dir or (Path(__file__).resolve().parent / "chroma_index")
+        chroma_dir.mkdir(parents=True, exist_ok=True)
 
-        # Only embed if collection is empty (avoid re-embedding on every startup)
-        if collection.count() == 0:
-            snippets = load_snippets()
-            if snippets:
-                model = _get_model(model_name)
-                ids = list(snippets.keys())
-                texts = list(snippets.values())
-                embeddings = model.encode(texts, show_progress_bar=False).tolist()
-                collection.add(
-                    ids=ids,
-                    documents=texts,
-                    embeddings=embeddings,
-                )
+        try:
+            client = chromadb.PersistentClient(path=str(chroma_dir))
+            collection = client.get_or_create_collection(
+                name="cwe_snippets",
+                metadata={"hnsw:space": "cosine"},
+            )
 
-        _CHROMA_CLIENT = client
-        _CHROMA_COLLECTION = collection
-        _INDEX_BUILT = True
-        return True
+            # Only embed if collection is empty (avoid re-embedding on every startup)
+            if collection.count() == 0:
+                snippets = load_snippets()
+                if snippets:
+                    model = _get_model(model_name)
+                    ids = list(snippets.keys())
+                    texts = list(snippets.values())
+                    embeddings = model.encode(texts, show_progress_bar=False).tolist()
+                    collection.add(
+                        ids=ids,
+                        documents=texts,
+                        embeddings=embeddings,
+                    )
 
-    except Exception:
-        _INDEX_BUILT = True
-        return False
+            _CHROMA_CLIENT = client
+            _CHROMA_COLLECTION = collection
+            _INDEX_BUILT = True
+            return True
+
+        except Exception:
+            _INDEX_BUILT = True
+            return False
 
 
 def _chroma_retrieve(

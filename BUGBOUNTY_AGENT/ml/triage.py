@@ -8,6 +8,7 @@ Never the sole gate for submission — assistive only.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 # Lazy pipeline cache — populated on first use, avoids slow startup
 _PIPELINE_CACHE: dict[str, Any] = {}
+_PIPELINE_LOCK = threading.Lock()
 
 _NER_MODEL = "attack-vector/SecureModernBERT-NER"
 
@@ -72,26 +74,29 @@ def triage_available() -> bool:
 
 
 def _get_ner_pipeline() -> Any | None:
-    """Lazy-load cisco-ai/SecureBERT2.0-NER NER pipeline. Cached after first call."""
+    """Lazy-load NER pipeline (thread-safe). Cached after first call."""
     if "ner" in _PIPELINE_CACHE:
         return _PIPELINE_CACHE["ner"]
-    if not triage_available():
-        return None
-    try:
-        from transformers import pipeline  # type: ignore[import]
+    with _PIPELINE_LOCK:
+        if "ner" in _PIPELINE_CACHE:  # double-check
+            return _PIPELINE_CACHE["ner"]
+        if not triage_available():
+            return None
+        try:
+            from transformers import pipeline  # type: ignore[import]
 
-        pipe = pipeline(
-            "ner",
-            model=_NER_MODEL,
-            aggregation_strategy="simple",
-            device=-1,  # CPU; set to 0 for GPU
-        )
-        _PIPELINE_CACHE["ner"] = pipe
-        return pipe
-    except Exception:
-        # Model not available offline / download failed — return None gracefully
-        _PIPELINE_CACHE["ner"] = None
-        return None
+            pipe = pipeline(
+                "ner",
+                model=_NER_MODEL,
+                aggregation_strategy="simple",
+                device=-1,  # CPU; set to 0 for GPU
+            )
+            _PIPELINE_CACHE["ner"] = pipe
+            return pipe
+        except Exception:
+            # Model not available offline / download failed — return None gracefully
+            _PIPELINE_CACHE["ner"] = None
+            return None
 
 
 def extract_security_entities(text: str) -> dict[str, list[str]]:
@@ -166,7 +171,11 @@ def _heuristic_extract_entities(text: str) -> dict[str, list[str]]:
 
 
 def score_snippet_local(snippet: str) -> float | None:
-    """Return a 0..1 vulnerability likelihood score.
+    """Return a 0..1 entity_density score based on NER entity detection.
+
+    This is NOT a calibrated vulnerability probability. It measures how densely
+    security-related NER entities appear in the text (entity density), not the
+    likelihood that the snippet describes a real vulnerability.
 
     Returns None only for empty input.
     Uses the NER pipeline model if available, falls back to heuristic.
@@ -222,7 +231,7 @@ def enrich_finding_with_ml(finding: FindingRecord) -> FindingRecord:
     raw = dict(finding.raw)
     raw["ml"] = {
         "entities": entities,
-        "vuln_score": score,
+        "entity_density": score,
         "model": "SecureBERT2.0-NER" if triage_available() else "heuristic",
     }
 
