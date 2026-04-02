@@ -26,3 +26,9 @@ def test_sqlmap_level_capped_at_3(tmp_path):
         argv = mock_run.call_args[0][0]
         assert "--level=3" in argv
         assert "--risk=3" in argv
+
+def test_sqlmap_raises_when_binary_missing(tmp_path):
+    with patch("BUGBOUNTY_AGENT.tools.adapters.sqli.which_or_raise",
+               side_effect=FileNotFoundError("sqlmap")):
+        with pytest.raises(FileNotFoundError, match="sqlmap"):
+            run_sqlmap(tmp_path / "urls.txt", tmp_path)

@@ -59,7 +59,7 @@ class EvalHarness:
         try:
             from datasets import load_dataset  # type: ignore[import]
             ds = load_dataset("bstee615/DiverseVul", split=f"train[:{n}]", trust_remote_code=True)
-            return [{"text": r.get("func_before", ""), "label": str(r.get("vul", 0))}
+            return [{"text": r.get("func", ""), "label": str(r.get("vul", 0))}
                     for r in ds]
         except Exception as e:
             log.warning("diversevul_load_failed", error=str(e))

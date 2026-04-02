@@ -23,3 +23,9 @@ def test_detect_graphql_endpoints_finds_common_paths():
     assert "https://example.com/graphql" in found
     assert "https://example.com/v1/graphql" in found
     assert "https://example.com/api/users" not in found
+
+def test_graphql_cop_raises_when_binary_missing(tmp_path):
+    with patch("BUGBOUNTY_AGENT.tools.adapters.graphql.which_or_raise",
+               side_effect=FileNotFoundError("graphql-cop")):
+        with pytest.raises(FileNotFoundError, match="graphql-cop"):
+            run_graphql_cop("https://example.com/graphql", tmp_path)

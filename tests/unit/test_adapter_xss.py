@@ -27,3 +27,9 @@ def test_dalfox_blind_callback_included(tmp_path):
         argv = mock_run.call_args[0][0]
         assert "--blind" in argv
         assert "https://oast.pro/xyz" in argv
+
+def test_dalfox_raises_when_binary_missing(tmp_path):
+    with patch("BUGBOUNTY_AGENT.tools.adapters.xss.which_or_raise",
+               side_effect=FileNotFoundError("dalfox")):
+        with pytest.raises(FileNotFoundError, match="dalfox"):
+            run_dalfox(tmp_path / "urls.txt", tmp_path)

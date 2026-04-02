@@ -20,8 +20,8 @@ def run_arjun(
     exe = which_or_raise("arjun")
     out = out_dir / "arjun.json"
     argv = [exe, "-i", str(urls_file), "-oJ", str(out), "--stable"]
-    if rate_limit:
-        argv.extend(["-t", str(rate_limit)])
+    if rate_limit is not None and rate_limit > 0:
+        argv.extend(["-t", str(min(rate_limit, 5))])
     return run_tool(
         argv,
         cwd=out_dir,
