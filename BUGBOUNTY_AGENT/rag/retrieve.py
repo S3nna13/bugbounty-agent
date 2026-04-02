@@ -10,14 +10,33 @@ receive list[tuple[str, str]] (snippet_id, snippet_text).
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 _CHROMA_CLIENT: Any = None
 _CHROMA_COLLECTION: Any = None
 _INDEX_BUILT = False
 
-_EMBED_MODEL = "nomic-ai/nomic-embed-code"
+# Default embedding model — suitable for prose / security text retrieval.
+# Can be overridden via RAGRetriever constructor or build_vector_index().
+_DEFAULT_EMBED_MODEL = "all-MiniLM-L6-v2"
+
+# Module-level model cache — avoids reloading SentenceTransformer on every call
+_MODEL_CACHE: dict[str, Any] = {}
+
+# Minimum cosine similarity for results to be included (configurable)
+_DEFAULT_SIMILARITY_THRESHOLD = 0.6
+
+
+def _get_model(model_name: str) -> Any:
+    """Return a cached SentenceTransformer instance."""
+    if model_name not in _MODEL_CACHE:
+        from sentence_transformers import SentenceTransformer  # type: ignore[import]
+        _MODEL_CACHE[model_name] = SentenceTransformer(model_name)
+    return _MODEL_CACHE[model_name]
 
 
 def load_snippets() -> dict[str, str]:
@@ -34,12 +53,14 @@ def load_snippets() -> dict[str, str]:
 def build_vector_index(
     snippets_dir: Path | None = None,
     index_dir: Path | None = None,
+    embed_model: str | None = None,
 ) -> bool:
     """Build or load the ChromaDB vector index from snippets.
 
     Args:
         snippets_dir: Override default snippets directory.
         index_dir: Override default ChromaDB persistence directory.
+        embed_model: Override default embedding model name.
 
     Returns:
         True if index was built/loaded successfully, False if chromadb unavailable.
@@ -49,9 +70,10 @@ def build_vector_index(
     if _INDEX_BUILT:
         return _CHROMA_COLLECTION is not None
 
+    model_name = embed_model or _DEFAULT_EMBED_MODEL
+
     try:
         import chromadb  # type: ignore[import]
-        from sentence_transformers import SentenceTransformer  # type: ignore[import]
     except ImportError:
         _INDEX_BUILT = True
         return False
@@ -72,7 +94,7 @@ def build_vector_index(
         if collection.count() == 0:
             snippets = load_snippets()
             if snippets:
-                model = SentenceTransformer(_EMBED_MODEL)
+                model = _get_model(model_name)
                 ids = list(snippets.keys())
                 texts = list(snippets.values())
                 embeddings = model.encode(texts, show_progress_bar=False).tolist()
@@ -92,10 +114,16 @@ def build_vector_index(
         return False
 
 
-def _chroma_retrieve(query: str, top_k: int) -> list[tuple[str, str]] | None:
+def _chroma_retrieve(
+    query: str,
+    top_k: int,
+    embed_model: str | None = None,
+    similarity_threshold: float = _DEFAULT_SIMILARITY_THRESHOLD,
+) -> list[tuple[str, str]] | None:
     """Semantic vector search via ChromaDB.
 
     Returns None if chromadb not installed or index not built.
+    Filters out results below the similarity threshold.
     """
     global _INDEX_BUILT
 
@@ -105,20 +133,30 @@ def _chroma_retrieve(query: str, top_k: int) -> list[tuple[str, str]] | None:
     if _CHROMA_COLLECTION is None:
         return None
 
-    try:
-        from sentence_transformers import SentenceTransformer  # type: ignore[import]
+    model_name = embed_model or _DEFAULT_EMBED_MODEL
 
-        model = SentenceTransformer(_EMBED_MODEL)
+    try:
+        model = _get_model(model_name)
         query_embedding = model.encode([query], show_progress_bar=False).tolist()[0]
 
         results = _CHROMA_COLLECTION.query(
             query_embeddings=[query_embedding],
             n_results=min(top_k, max(1, _CHROMA_COLLECTION.count())),
+            include=["documents", "distances"],
         )
 
         ids = results.get("ids", [[]])[0]
         docs = results.get("documents", [[]])[0]
-        return list(zip(ids, docs))
+        distances = results.get("distances", [[]])[0]
+
+        # ChromaDB cosine space returns distances; convert to similarity
+        filtered: list[tuple[str, str]] = []
+        for sid, doc, dist in zip(ids, docs, distances):
+            similarity = 1.0 - dist
+            if similarity >= similarity_threshold:
+                filtered.append((sid, doc))
+
+        return filtered if filtered else None
 
     except Exception:
         return None
@@ -138,13 +176,26 @@ def _keyword_retrieve(query: str, top_k: int) -> list[tuple[str, str]]:
     ]
 
 
-def retrieve(query: str, top_k: int = 3) -> list[tuple[str, str]]:
+def retrieve(
+    query: str,
+    top_k: int = 3,
+    embed_model: str | None = None,
+    similarity_threshold: float = _DEFAULT_SIMILARITY_THRESHOLD,
+) -> list[tuple[str, str]]:
     """Return (id, text) tuples for the most relevant CWE snippets.
 
     Tries ChromaDB semantic search first; falls back to keyword search.
     API is stable regardless of which backend is active.
+
+    Args:
+        query: The search query text.
+        top_k: Maximum number of results to return.
+        embed_model: Override the default embedding model name.
+        similarity_threshold: Minimum cosine similarity to include a result (0.0-1.0).
     """
-    result = _chroma_retrieve(query, top_k)
+    result = _chroma_retrieve(
+        query, top_k, embed_model=embed_model, similarity_threshold=similarity_threshold
+    )
     if result is not None:
         return result
     return _keyword_retrieve(query, top_k)

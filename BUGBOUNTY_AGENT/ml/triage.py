@@ -8,27 +8,59 @@ Never the sole gate for submission — assistive only.
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
+
+logger = logging.getLogger(__name__)
 
 # Lazy pipeline cache — populated on first use, avoids slow startup
 _PIPELINE_CACHE: dict[str, Any] = {}
 
 _NER_MODEL = "attack-vector/SecureModernBERT-NER"
 
-# High-risk keywords for heuristic fallback scoring
-_HIGH_RISK = [
-    "sql injection", "remote code execution", "rce", "command injection",
-    "deserialization", "ssrf", "xxe", "xml external entity", "xss",
-    "cross-site scripting", "path traversal", "directory traversal",
-    "authentication bypass", "privilege escalation", "buffer overflow",
+# Weighted keywords for continuous heuristic scoring.
+# (keyword, weight) — critical terms get higher weights.
+_WEIGHTED_KEYWORDS: list[tuple[str, float]] = [
+    # Critical / high-impact — weight 0.9-1.0
+    ("rce", 1.0),
+    ("remote code execution", 1.0),
+    ("sql injection", 0.9),
+    ("sqli", 0.9),
+    ("command injection", 0.9),
+    ("deserialization", 0.9),
+    ("ssrf", 0.8),
+    ("xxe", 0.9),
+    ("xml external entity", 0.9),
+    ("authentication bypass", 0.8),
+    ("privilege escalation", 0.8),
+    ("buffer overflow", 1.0),
+    ("lfi", 0.8),
+    ("rfi", 0.8),
+    # High — weight 0.7
+    ("xss", 0.7),
+    ("cross-site scripting", 0.7),
+    ("idor", 0.7),
+    ("path traversal", 0.7),
+    ("directory traversal", 0.7),
+    # Medium — weight 0.3-0.5
+    ("csrf", 0.5),
+    ("information disclosure", 0.4),
+    ("dos", 0.4),
+    ("misconfiguration", 0.4),
+    ("default credential", 0.5),
+    ("open redirect", 0.3),
+    ("clickjacking", 0.3),
+    ("insecure direct object", 0.4),
+    ("sensitive data exposure", 0.5),
+    ("weak cryptography", 0.4),
+    ("hardcoded", 0.4),
 ]
-_MED_RISK = [
-    "information disclosure", "misconfiguration", "default credential",
-    "open redirect", "csrf", "clickjacking", "insecure direct object",
-    "sensitive data exposure", "weak cryptography", "hardcoded",
-]
+
+# Legacy flat lists kept for NER heuristic extraction
+_HIGH_RISK = [kw for kw, w in _WEIGHTED_KEYWORDS if w >= 0.7]
+_MED_RISK = [kw for kw, w in _WEIGHTED_KEYWORDS if w < 0.7]
 
 
 def triage_available() -> bool:
@@ -138,22 +170,43 @@ def score_snippet_local(snippet: str) -> float | None:
     """Return a 0..1 vulnerability likelihood score.
 
     Returns None only for empty input.
-    Falls back to _heuristic_score() if transformers not installed.
+    Uses the NER pipeline model if available, falls back to heuristic.
     """
     if not snippet.strip():
         return None
-    # Always returns a score (heuristic if model unavailable)
+
+    # Try ML model first
+    pipe = _get_ner_pipeline()
+    if pipe is not None:
+        try:
+            results = pipe(snippet[:2000])
+            if results:
+                # Score based on number and confidence of security entities detected
+                confidences = [ent.get("score", 0.0) for ent in results]
+                avg_conf = sum(confidences) / len(confidences)
+                # Scale: more entities + higher confidence = higher score
+                entity_factor = min(1.0, len(results) / 5.0)
+                return min(1.0, avg_conf * 0.6 + entity_factor * 0.4)
+            # Model returned no entities — fall through to heuristic
+        except Exception as exc:
+            logger.warning(
+                "score_snippet_local model call failed, falling back to heuristic: %s",
+                exc,
+            )
+
+    # Heuristic fallback
     return _heuristic_score(snippet)
 
 
 def _heuristic_score(text: str) -> float:
-    """Keyword-based vulnerability likelihood scoring (no ML dependency)."""
-    t = text.lower()
-    if any(k in t for k in _HIGH_RISK):
-        return 0.8
-    if any(k in t for k in _MED_RISK):
-        return 0.5
-    return 0.2
+    """Continuous keyword-based vulnerability likelihood scoring (no ML dependency).
+
+    Produces a float in [0.0, 1.0] based on sum of weighted keyword hits,
+    normalized so that ~3.0 cumulative weight saturates the score.
+    """
+    lower = text.lower()
+    hits = sum(weight for kw, weight in _WEIGHTED_KEYWORDS if kw in lower)
+    return min(1.0, hits / 3.0)
 
 
 def enrich_finding_with_ml(finding: FindingRecord) -> FindingRecord:

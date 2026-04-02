@@ -1,19 +1,63 @@
 from __future__ import annotations
+
+import time
+
 from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
 from BUGBOUNTY_AGENT.logging import get_logger
 
 log = get_logger(__name__)
+
+# Module-level Ollama availability cache with TTL
+_ollama_available: bool | None = None
+_ollama_checked_at: float = 0.0
+_OLLAMA_CHECK_TTL = 30.0  # seconds
+
+
+def _check_ollama_available(url: str) -> bool:
+    """Check Ollama availability with a cached TTL to avoid repeated network calls."""
+    global _ollama_available, _ollama_checked_at
+    now = time.monotonic()
+    if _ollama_available is not None and (now - _ollama_checked_at) < _OLLAMA_CHECK_TTL:
+        return _ollama_available
+    try:
+        import httpx
+        r = httpx.get(f"{url}/api/tags", timeout=2)
+        _ollama_available = r.status_code == 200
+    except Exception:
+        _ollama_available = False
+    _ollama_checked_at = now
+    return _ollama_available
+
 
 class ModelRouter:
     def __init__(self, *, ollama_base_url: str = "http://localhost:11434",
                  anthropic_api_key: str = "", model: str = "claude-opus-4-6",
                  ollama_model: str = "llama3") -> None:
         self._ollama = OllamaClient(base_url=ollama_base_url, model=ollama_model)
+        self._ollama_base_url = ollama_base_url
         self._api_key = anthropic_api_key
         self._model = model
 
     def complete(self, prompt: str, system: str = "") -> str:
-        if self._ollama.is_available():
+        """Complete a prompt with retry and exponential backoff (3 attempts)."""
+        for attempt in range(3):
+            try:
+                return self._do_complete(prompt, system=system)
+            except Exception as exc:
+                if attempt == 2:
+                    raise
+                wait = 2 ** attempt
+                log.warning(
+                    "model_router_retry attempt=%d wait=%ds error=%s",
+                    attempt + 1, wait, exc,
+                )
+                time.sleep(wait)
+        # unreachable, but satisfies type checker
+        raise RuntimeError("retry loop exhausted")  # pragma: no cover
+
+    def _do_complete(self, prompt: str, system: str = "") -> str:
+        """Single attempt at completion — tries Ollama, then Claude."""
+        if _check_ollama_available(self._ollama_base_url):
             try:
                 result = self._ollama.complete(prompt, system=system)
                 log.info("model_router_used_ollama")
