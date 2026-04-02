@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 from pathlib import Path
 
@@ -9,13 +10,60 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "TERM"}
 
+# Docker flag prefixes that must never appear in user-supplied argv.
+_DANGEROUS_FLAG_PREFIXES: tuple[str, ...] = (
+    "--privileged",
+    "-v=", "-v ",
+    "--volume",
+    "--cap-add",
+    "--device",
+    "--pid=",
+    "--pid ",
+    "--net=",
+    "--net ",
+    "--network=",
+    "--network ",
+    "--security-opt",
+    "--ipc=",
+    "--ipc ",
+)
+
+# Compiled regex for fast matching: any arg that *starts* with a dangerous prefix.
+_DANGEROUS_FLAG_RE = re.compile(
+    r"^(?:"
+    + "|".join(re.escape(p.rstrip(" ")) for p in _DANGEROUS_FLAG_PREFIXES)
+    + r")(?:=.*|$)",
+)
+
+
+def validate_argv(argv: list[str]) -> None:
+    """Raise ValueError if any element of *argv* looks like a dangerous Docker flag.
+
+    This prevents crafted tool arguments from being interpreted as Docker
+    runtime flags when they are appended after the image name.
+    """
+    for arg in argv:
+        if _DANGEROUS_FLAG_RE.match(arg):
+            raise ValueError(
+                f"Dangerous Docker flag detected in argv: {arg!r}. "
+                "Tool arguments must not contain Docker runtime flags."
+            )
+
+
 class ContainerExecutor:
     """Execute tools inside an isolated Docker container."""
 
-    def __init__(self, image: str = "bugbounty-tools:latest", workspace: Path | None = None):
+    def __init__(
+        self,
+        image: str = "bugbounty-tools:latest",
+        workspace: Path | None = None,
+        *,
+        allow_host_fallback: bool = False,
+    ):
         self.image = image
         self.workspace = workspace or Path("/tmp/bb_workspace")
         self.workspace.mkdir(parents=True, exist_ok=True)
+        self.allow_host_fallback = allow_host_fallback
 
     def run(
         self,
@@ -26,6 +74,9 @@ class ContainerExecutor:
         network: str = "none",
     ) -> tuple[int, str, str]:
         """Run argv inside a container. Returns (exit_code, stdout, stderr)."""
+        # H2/H3: Reject argv elements that look like dangerous Docker flags.
+        validate_argv(argv)
+
         safe_env = {k: v for k, v in (env or {}).items() if k in ALLOWED_ENV_KEYS}
 
         docker_cmd = [
@@ -40,6 +91,8 @@ class ContainerExecutor:
         ]
         for k, v in safe_env.items():
             docker_cmd += ["-e", f"{k}={v}"]
+        # H2: Insert '--' to terminate Docker flag parsing before image + argv.
+        docker_cmd.append("--")
         docker_cmd.append(self.image)
         docker_cmd.extend(argv)
 
@@ -64,6 +117,11 @@ class ContainerExecutor:
                 logger.warning("container_kill_failed: %s", kill_exc)
             raise TimeoutError(f"Tool timed out after {timeout}s") from exc
         except FileNotFoundError:
+            if not self.allow_host_fallback:
+                raise RuntimeError(
+                    "Docker is not available and host fallback is disabled. "
+                    "Set allow_host_fallback=True to allow host execution."
+                )
             logger.warning("docker_not_available: falling back to host execution")
             return self._run_host(argv, timeout=timeout, env=safe_env)
 

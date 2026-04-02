@@ -89,7 +89,7 @@ class TestContainerExecutorRun:
                 ce.run(["long-running"], timeout=5)
 
     def test_docker_not_found_falls_back_to_host(self, tmp_path: Path) -> None:
-        ce = ContainerExecutor(workspace=tmp_path)
+        ce = ContainerExecutor(workspace=tmp_path, allow_host_fallback=True)
 
         with patch("BUGBOUNTY_AGENT.sandbox.executor.subprocess.run", side_effect=FileNotFoundError):
             with patch.object(ce, "_run_host", return_value=(0, "host_out", "")) as mock_host:
