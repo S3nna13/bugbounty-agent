@@ -109,5 +109,8 @@ ENV OTLP_ENDPOINT=
 
 USER bbagent
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import BUGBOUNTY_AGENT; print('ok')" || exit 1
+
 ENTRYPOINT ["bb-agent"]
 CMD ["--help"]

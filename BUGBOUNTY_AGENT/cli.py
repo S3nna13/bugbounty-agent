@@ -49,14 +49,31 @@ def main(ctx: click.Context, json_logs: bool, log_level: str) -> None:
     default=False,
     help="Acknowledge active_approved Nuclei posture (required with scan_mode: active_approved)",
 )
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    default=False,
+    help="Validate scope and show plan without executing",
+)
 def run_cmd(
     scope_yaml: str,
     data_dir: Path,
     code_path: str | None,
     approve_active_scan: bool,
+    dry_run: bool,
 ) -> None:
     """Run one engagement from a scope manifest (YAML)."""
     manifest = ScopeManifest.from_yaml(scope_yaml)
+    if dry_run:
+        click.echo(f"[DRY RUN] Scope: {manifest.name}")
+        click.echo(f"  Domains: {manifest.domains}")
+        click.echo(f"  Hosts: {manifest.hosts}")
+        click.echo(f"  Scan mode: {manifest.scan_mode}")
+        click.echo(f"  Allowed tools: {manifest.allow_tools}")
+        click.echo(f"  Rate limits: {manifest.rate_limits}")
+        click.echo("\n  Planned execution order: validate \u2192 recon \u2192 sast \u2192 scan \u2192 report")
+        click.echo("  No tools will be executed.")
+        return
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
     eng = store.create_engagement(manifest.name, str(Path(scope_yaml).resolve()))
@@ -89,6 +106,21 @@ def run_cmd(
         click.echo(f"Report: {state['report_path']}")
     if state.get("error"):
         click.echo(f"Error: {state['error']}", err=True)
+
+
+@main.command("diff")
+@click.option("--base-engagement", required=True, help="Baseline engagement ID")
+@click.option("--current-engagement", required=True, help="Current engagement ID")
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"), help="Data directory")
+def diff_cmd(base_engagement: str, current_engagement: str, data_dir: Path) -> None:
+    """Compare findings between two engagements."""
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.reporting.baseline import compare_engagements, render_baseline_report
+
+    store = EvidenceStore(data_dir)
+    result = compare_engagements(store, base_engagement, current_engagement)
+    report = render_baseline_report(result)
+    click.echo(report)
 
 
 @main.command("chat")

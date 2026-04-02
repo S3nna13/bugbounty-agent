@@ -76,6 +76,10 @@ try:
         metrics_port: int = Field(default=9090, description="Prometheus metrics HTTP port (0=disabled)")
         otlp_endpoint: str = Field(default="", description="OpenTelemetry OTLP gRPC endpoint")
 
+        # Webhook notifications
+        slack_webhook_url: str = Field(default="", description="Slack webhook URL for notifications")
+        discord_webhook_url: str = Field(default="", description="Discord webhook URL for notifications")
+
         # Local LLM / fine-tuning settings
         ollama_base_url: str = Field(default="http://localhost:11434", description="Ollama base URL")
         hf_token: SecretStr = Field(default=SecretStr(""), description="HuggingFace token")
@@ -141,6 +145,8 @@ except ImportError:
             self.yeswehack_token = _FallbackSecret(os.environ.get("YESWEHACK_TOKEN", ""))
             self.metrics_port = int(os.environ.get("METRICS_PORT", "9090"))
             self.otlp_endpoint = os.environ.get("OTLP_ENDPOINT", "")
+            self.slack_webhook_url = os.environ.get("SLACK_WEBHOOK_URL", "")
+            self.discord_webhook_url = os.environ.get("DISCORD_WEBHOOK_URL", "")
             self.ollama_base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
             self.hf_token = _FallbackSecret(os.environ.get("HF_TOKEN", ""))
             self.finetune_base_model = os.environ.get("FINETUNE_BASE_MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct")

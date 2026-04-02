@@ -132,6 +132,22 @@ class ScopeManifest(BaseModel):
         return cls.model_validate(data)
 
 
+_OOS_PATTERN_CACHE: dict[tuple[str, ...], list[re.Pattern]] = {}
+
+
+def _compiled_oos_patterns(patterns: tuple[str, ...]) -> list[re.Pattern]:
+    """Compile and cache out_of_scope_patterns regex (module-level cache)."""
+    if patterns not in _OOS_PATTERN_CACHE:
+        compiled: list[re.Pattern] = []
+        for p in patterns:
+            try:
+                compiled.append(re.compile(p, re.IGNORECASE))
+            except re.error as exc:
+                logger.warning("invalid_oos_pattern pattern=%r error=%s", p, exc)
+        _OOS_PATTERN_CACHE[patterns] = compiled
+    return _OOS_PATTERN_CACHE[patterns]
+
+
 def _is_ip(host: str) -> bool:
     """Check if host is an IP address (v4 or v6) without splitting on ':'."""
     try:
@@ -181,12 +197,7 @@ def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
             continue
 
     # Check out_of_scope_patterns — if host matches any, deny
-    for pat in manifest.out_of_scope_patterns:
-        try:
-            compiled = re.compile(pat)
-        except re.error as exc:
-            logger.warning("Skipping invalid out_of_scope_patterns regex %r: %s", pat, exc)
-            continue
+    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
         if compiled.search(h):
             return False
 
@@ -207,10 +218,7 @@ def url_in_scope(manifest: ScopeManifest, url: str) -> bool:
     if not host_in_scope(manifest, host):
         return False
     path = u.path or "/"
-    for pat in manifest.out_of_scope_patterns:
-        try:
-            if re.search(pat, f"{host}{path}"):
-                return False
-        except re.error:
-            continue
+    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
+        if compiled.search(f"{host}{path}"):
+            return False
     return True
