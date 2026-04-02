@@ -10,3 +10,5 @@ htmlcov/
 .bb_agent_data/
 dist/
 build/
+rust/target/
+.hypothesis/

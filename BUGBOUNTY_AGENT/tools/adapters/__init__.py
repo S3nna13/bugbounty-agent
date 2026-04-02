@@ -2,7 +2,10 @@ from BUGBOUNTY_AGENT.tools.adapters.feroxbuster import run_feroxbuster
 from BUGBOUNTY_AGENT.tools.adapters.interactsh import poll_interactions, start_interactsh
 from BUGBOUNTY_AGENT.tools.adapters.recon import run_httpx, run_subfinder
 from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei, run_semgrep, run_trivy_fs
-from BUGBOUNTY_AGENT.tools.adapters.schemathesis import parse_schemathesis_cassette, run_schemathesis
+from BUGBOUNTY_AGENT.tools.adapters.schemathesis import (
+    parse_schemathesis_cassette,
+    run_schemathesis,
+)
 from BUGBOUNTY_AGENT.tools.adapters.uncover import run_uncover
 from BUGBOUNTY_AGENT.tools.adapters.vulnhuntr import run_vulnhuntr
 
