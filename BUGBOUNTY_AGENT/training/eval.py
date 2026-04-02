@@ -50,9 +50,24 @@ class EvalHarness:
             log.warning("bigvul_load_failed", error=str(e))
             return []
 
+    def _load_diversevul_sample(self, n: int = 100) -> list[dict]:
+        """Load from DiverseVul dataset (18,945 functions, 150 CWEs).
+
+        Replaces BigVul as primary training source — 95%+ label accuracy
+        vs BigVul's ~25%. Uses the same return shape for drop-in compatibility.
+        """
+        try:
+            from datasets import load_dataset  # type: ignore[import]
+            ds = load_dataset("bstee615/DiverseVul", split=f"train[:{n}]", trust_remote_code=True)
+            return [{"text": r.get("func_before", ""), "label": str(r.get("vul", 0))}
+                    for r in ds]
+        except Exception as e:
+            log.warning("diversevul_load_failed", error=str(e))
+            return []
+
     def run_internal_suite(self, n: int = 100) -> EvalResult:
         import time
-        samples = self._load_bigvul_sample(n)
+        samples = self._load_diversevul_sample(n) or self._load_bigvul_sample(n)
         if not samples:
             log.warning("internal_suite_no_samples")
             return EvalResult(suite="internal", model=self._model_label,
