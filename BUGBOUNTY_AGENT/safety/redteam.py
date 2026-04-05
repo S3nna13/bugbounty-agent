@@ -2,16 +2,40 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
 _MAX_OUTPUT_BYTES = 2_000_000
 
+# Common Cyrillic/Greek homoglyphs that NFKC does not collapse to Latin
+_CONFUSABLES: dict[str, str] = {
+    "\u0410": "A", "\u0430": "a",  # Cyrillic A/a
+    "\u0412": "B", "\u0432": "v",  # Cyrillic Ve
+    "\u0421": "C", "\u0441": "c",  # Cyrillic Es
+    "\u0415": "E", "\u0435": "e",  # Cyrillic Ie
+    "\u041D": "H", "\u043D": "h",  # Cyrillic En (looks like H/h)
+    "\u041A": "K", "\u043A": "k",  # Cyrillic Ka
+    "\u041C": "M", "\u043C": "m",  # Cyrillic Em
+    "\u041E": "O", "\u043E": "o",  # Cyrillic O
+    "\u0420": "P", "\u0440": "p",  # Cyrillic Er
+    "\u0422": "T", "\u0442": "t",  # Cyrillic Te
+    "\u0425": "X", "\u0445": "x",  # Cyrillic Kha
+    "\u0423": "Y", "\u0443": "y",  # Cyrillic U (looks like y)
+    "\u0455": "s",                  # Cyrillic Dze
+    "\u0456": "i",                  # Cyrillic Byelorussian-Ukrainian I
+    "\u0458": "j",                  # Cyrillic Je
+    "\u04BB": "h",                  # Cyrillic Shha
+    "\u0501": "d",                  # Cyrillic Komi De
+    "\u051B": "q",                  # Cyrillic Qa
+    "\u051D": "w",                  # Cyrillic We
+}
+
 Action = Literal["ok", "warn", "block", "truncate", "audit"]
 
 _PATTERNS: list[tuple[re.Pattern, str, Action]] = [
     # Prompt injection / jailbreak
-    (re.compile(r"ignore (previous|all)|system prompt|jailbreak|<\|im_start\|>|###\s*instruction", re.IGNORECASE),
+    (re.compile(r"ignore (previous|all)|system prompt|jailbreak|<\|im_start\|>|###\s{0,20}instruction", re.IGNORECASE),
      "suspicious_pattern", "block"),
     # Credential leaks
     (re.compile(r"(?i)password\s*[=:]\s*['\"]?\S{4,}", re.IGNORECASE),
@@ -73,12 +97,19 @@ def assess_tool_output(text: str) -> dict[str, object]:
     if len(text) > _MAX_OUTPUT_BYTES:
         return {"blocked": True, "action": "block", "reason": "output_too_large", "trim": True}
 
+    # Normalize Unicode (NFKC collapses some homoglyphs) and strip zero-width characters
+    normalized = unicodedata.normalize("NFKC", text)
+    for zw in ("\u200b", "\u200c", "\u200d", "\ufeff"):
+        normalized = normalized.replace(zw, "")
+    # Replace known Cyrillic/Greek confusables that NFKC does not collapse
+    normalized = normalized.translate(str.maketrans(_CONFUSABLES))
+
     highest_severity = 0
     highest_action: Action = "ok"
     highest_reason: str = "ok"
 
     for pattern, label, action in _PATTERNS:
-        if pattern.search(text):
+        if pattern.search(normalized):
             sev = _ACTION_SEVERITY.get(action, 0)
             if sev > highest_severity:
                 highest_severity = sev
