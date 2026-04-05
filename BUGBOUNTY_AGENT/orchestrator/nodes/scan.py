@@ -150,6 +150,89 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     steps.append(f"graphql_cop_skip:{e}")
                     break
 
+        # --- v6 tool expansions ---
+
+        # Commix — command injection (active_approved only)
+        if (manifest.cmdi_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "commix", steps)):
+            wd_cmdi = ctx.data_dir / "commix"
+            wd_cmdi.mkdir(parents=True, exist_ok=True)
+            try:
+                # Run against first few URLs with parameters
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:5]:
+                    url_line = url_line.strip()
+                    if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "commix", steps, target=url_line):
+                        cr = tools.run_commix(url_line, wd_cmdi)
+                        ctx.store.add_tool_run(ctx.engagement_id, "commix", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
+                steps.append("commix_ok")
+            except FileNotFoundError as e:
+                steps.append(f"commix_skip:{e}")
+
+        # tplmap — SSTI (active_approved only)
+        if (manifest.ssti_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "tplmap", steps)):
+            wd_ssti = ctx.data_dir / "tplmap"
+            wd_ssti.mkdir(parents=True, exist_ok=True)
+            try:
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:5]:
+                    url_line = url_line.strip()
+                    if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "tplmap", steps, target=url_line):
+                        tr = tools.run_tplmap(url_line, wd_ssti)
+                        ctx.store.add_tool_run(ctx.engagement_id, "tplmap", " ".join(tr.argv)[:500], tr.exit_code, tr.stdout_path, tr.stderr_path, tr.duration_ms)
+                steps.append("tplmap_ok")
+            except FileNotFoundError as e:
+                steps.append(f"tplmap_skip:{e}")
+
+        # CRLFuzz — CRLF injection
+        if (manifest.crlf_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "crlfuzz", steps)):
+            wd_crlf = ctx.data_dir / "crlfuzz"
+            wd_crlf.mkdir(parents=True, exist_ok=True)
+            try:
+                cr = tools.run_crlfuzz(urls, wd_crlf)
+                ctx.store.add_tool_run(ctx.engagement_id, "crlfuzz", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
+                steps.append("crlfuzz_ok")
+            except FileNotFoundError as e:
+                steps.append(f"crlfuzz_skip:{e}")
+
+        # Corsy — CORS misconfiguration
+        if (manifest.cors_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "corsy", steps)):
+            wd_cors = ctx.data_dir / "corsy"
+            wd_cors.mkdir(parents=True, exist_ok=True)
+            try:
+                cr = tools.run_corsy(urls, wd_cors)
+                ctx.store.add_tool_run(ctx.engagement_id, "corsy", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
+                steps.append("corsy_ok")
+            except FileNotFoundError as e:
+                steps.append(f"corsy_skip:{e}")
+
+        # XSStrike — advanced XSS (active_approved, uses xss_enabled flag)
+        if (manifest.xss_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "xsstrike", steps)):
+            wd_xss2 = ctx.data_dir / "xsstrike"
+            wd_xss2.mkdir(parents=True, exist_ok=True)
+            try:
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
+                    url_line = url_line.strip()
+                    if url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "xsstrike", steps, target=url_line):
+                        xr = tools.run_xsstrike(url_line, wd_xss2)
+                        ctx.store.add_tool_run(ctx.engagement_id, "xsstrike", " ".join(xr.argv)[:500], xr.exit_code, xr.stdout_path, xr.stderr_path, xr.duration_ms)
+                steps.append("xsstrike_ok")
+            except FileNotFoundError as e:
+                steps.append(f"xsstrike_skip:{e}")
+
         return {"steps": steps}
 
     return _node

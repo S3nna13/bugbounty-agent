@@ -47,6 +47,21 @@ from BUGBOUNTY_AGENT.tools.adapters.sqli import run_sqlmap  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.url_enum import run_gau  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.zap_scan import run_zap_passive_spider  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.commix import run_commix  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.ssti import run_tplmap  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.crlf import run_crlfuzz  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.cors import run_corsy  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.jwt import run_jwt_tool  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.smuggling import run_smuggler  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.ssrf import run_ssrfmap  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.fuzz import run_ffuf  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.nikto import run_nikto  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.js_sca import run_retire  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.techfp import run_whatweb  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.cloud import run_s3scanner  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.js_analysis import run_linkfinder  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.tls import run_testssl  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.xsstrike import run_xsstrike  # noqa: F401
 from BUGBOUNTY_AGENT.tools.runner import terminate_active_tools
 
 logger = logging.getLogger(__name__)
