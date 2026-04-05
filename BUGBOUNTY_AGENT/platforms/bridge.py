@@ -35,6 +35,16 @@ class PlatformBridge:
 
     def submit_finding(self, finding: FindingRecord, *,
                        program_handle: str, dry_run: bool = False) -> str | None:
+        # Pre-flight: check local store for existing submission before hitting API
+        local_reports = self._store.list_platform_reports(self._engagement_id)
+        for r in local_reports:
+            if r.get("finding_id") == finding.id:
+                logger.info(
+                    "Finding %s already submitted (status=%s), skipping",
+                    finding.id, r["status"],
+                )
+                return r.get("platform_report_id", "")
+
         try:
             existing = self._adapter.list_reports(program_handle)
         except Exception as exc:
@@ -50,14 +60,28 @@ class PlatformBridge:
             self._audit.append("platform_submit_dry_run",
                                {"finding_id": finding.id, "engagement_id": self._engagement_id})
             return None
-        url = (finding.raw or {}).get("url", "")
-        report_id = self._adapter.submit_report(
-            title=finding.title,
-            description=finding.description,
-            severity=_SEVERITY_MAP.get(finding.severity_guess or "low", "low"),
-            program_handle=program_handle,
-            url=url,
+
+        # Write pre-flight row before API call to prevent concurrent duplicates
+        self._store.add_platform_report(
+            engagement_id=self._engagement_id, finding_id=finding.id,
+            platform=self._platform_name, program_handle=program_handle,
+            platform_report_id="pending", status="submitting",
         )
+
+        url = (finding.raw or {}).get("url", "")
+        try:
+            report_id = self._adapter.submit_report(
+                title=finding.title,
+                description=finding.description,
+                severity=_SEVERITY_MAP.get(finding.severity_guess or "low", "low"),
+                program_handle=program_handle,
+                url=url,
+            )
+        except Exception as exc:
+            self._store.update_platform_report_status("pending", f"failed:{exc}")
+            raise
+
+        self._store.update_platform_report_status("pending", "submitted")
         self._store.add_platform_report(
             engagement_id=self._engagement_id, finding_id=finding.id,
             platform=self._platform_name, program_handle=program_handle,

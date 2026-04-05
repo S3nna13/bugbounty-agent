@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+from BUGBOUNTY_AGENT.platforms.rate_limit import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class IntigritiAdapter:
         if self._access_token and now < self._token_expires_at:
             return self._access_token
 
+        rate_limit()
         resp = httpx.post(
             _TOKEN_URL,
             data={
@@ -64,6 +66,7 @@ class IntigritiAdapter:
         if not self._secret:
             return []
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/submissions",
                           params={"programId": program_handle, "limit": 100},
                           headers=self._headers(), timeout=30)
@@ -98,6 +101,7 @@ class IntigritiAdapter:
                 "severity": severity,
                 "endpoint": url,
             }
+            rate_limit()
             r = httpx.post(f"{_BASE}/submissions", json=payload,
                            headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -109,6 +113,7 @@ class IntigritiAdapter:
         if not self._secret:
             return ReportStatus.PENDING
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/submissions/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -122,6 +127,7 @@ class IntigritiAdapter:
         if not self._secret:
             return {}
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -134,6 +140,7 @@ class IntigritiAdapter:
         if not self._secret:
             return
         try:
+            rate_limit()
             httpx.post(f"{_BASE}/submissions/{report_id}/comments",
                        json={"message": comment},
                        headers=self._headers(), timeout=30)

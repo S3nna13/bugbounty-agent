@@ -5,6 +5,7 @@ import logging
 import httpx
 
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+from BUGBOUNTY_AGENT.platforms.rate_limit import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class HackerOneAdapter:
         """Fetch numeric program ID from HackerOne API using the program handle."""
         if handle in self._program_id_cache:
             return self._program_id_cache[handle]
+        rate_limit()
         r = httpx.get(
             f"{_BASE}/programs",
             params={"filter[handle]": handle},
@@ -59,6 +61,7 @@ class HackerOneAdapter:
         if not self._token:
             return []
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/reports",
                           params={"filter[program][]": program_handle, "page[size]": 100},
                           auth=self._auth(), timeout=30)
@@ -106,6 +109,7 @@ class HackerOneAdapter:
                 },
             }
         }
+        rate_limit()
         r = httpx.post(f"{_BASE}/reports", json=payload, auth=self._auth(), timeout=30)
         if r.status_code < 200 or r.status_code >= 300:
             raise RuntimeError(
@@ -117,6 +121,7 @@ class HackerOneAdapter:
         if not self._token:
             return ReportStatus.PENDING
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/reports/{report_id}", auth=self._auth(), timeout=30)
             r.raise_for_status()
             state = r.json()["data"]["attributes"].get("state", "new")
@@ -129,6 +134,7 @@ class HackerOneAdapter:
         if not self._token:
             return {}
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           auth=self._auth(), timeout=30)
             r.raise_for_status()
@@ -141,6 +147,7 @@ class HackerOneAdapter:
         if not self._token:
             return
         try:
+            rate_limit()
             httpx.post(f"{_BASE}/reports/{report_id}/activities",
                        json={"data": {"type": "activity-comment",
                                       "attributes": {"message": comment}}},
