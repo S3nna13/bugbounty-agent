@@ -8,14 +8,15 @@ def test_falls_back_to_claude_when_ollama_unavailable():
     mock_resp = MagicMock()
     mock_resp.content = [MagicMock(text="Claude says hello")]
     mock_client.messages.create.return_value = mock_resp
-    with patch("anthropic.Anthropic", return_value=mock_client):
-        result = router.complete("Say hello", system="You are helpful.")
+    with patch("BUGBOUNTY_AGENT.model_router.router._check_ollama_available", return_value=False):
+        with patch("anthropic.Anthropic", return_value=mock_client):
+            result = router.complete("Say hello", system="You are helpful.")
     assert "hello" in result.lower()
 
 def test_uses_ollama_when_available():
     router = ModelRouter(ollama_base_url="http://localhost:11434",
                          anthropic_api_key="", model="llama3")
-    with patch.object(router._ollama, "complete", return_value="Ollama says hello"):
-        with patch.object(router._ollama, "is_available", return_value=True):
+    with patch("BUGBOUNTY_AGENT.model_router.router._check_ollama_available", return_value=True):
+        with patch.object(router._ollama, "complete", return_value="Ollama says hello"):
             result = router.complete("Say hello")
     assert "hello" in result.lower()

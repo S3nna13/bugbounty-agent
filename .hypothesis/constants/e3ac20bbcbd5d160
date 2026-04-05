@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/rag/retrieve.py
+# hypothesis_version: 6.151.10
+
+[0.6, 1.0, '*.md', 'chroma_index', 'cosine', 'cross site scripting', 'cross-site scripting', 'csrf', 'cwe_snippets', 'deserialization', 'distances', 'documents', 'hnsw:space', 'idor', 'ids', 'lfi', 'local file inclusion', 'rce', 'rfi', 'snippets', 'sql injection', 'sqli', 'ssrf', 'ssti', 'utf-8', 'xml external entity', 'xss', 'xxe']

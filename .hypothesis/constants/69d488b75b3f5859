@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/repl.py
+# hypothesis_version: 6.151.10
+
+[384, 8000, '\n[dim]Goodbye.[/dim]', '#', '%Y%m%d-%H%M%S', '%Y-%m-%d %H:%M', ', ', '-', '/', '/approve-active-scan', '/exit', '/findings', '/quit', '/report', '/resume', '/scope', '/sessions', 'Bug Bounty Agent', 'CWEs', 'Chat Sessions', 'Created', 'ID (short)', 'Model', 'Name', 'Severity', 'Status', 'Title', 'You: ', '[dim]Goodbye.[/dim]', 'audit.jsonl', 'blue', 'bold', 'claude-opus-4-6', 'critical', 'cyan', 'dim', 'green', 'high', 'info', 'low', 'medium', 'red', 'report.md', 'utf-8', 'white', 'yellow', 'yes']

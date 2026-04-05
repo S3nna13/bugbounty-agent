@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/platforms/bugcrowd.py
+# hypothesis_version: 6.151.10
+
+[100, 'Accept', 'Authorization', 'Content-Type', 'application/json', 'attributes', 'body', 'bugcrowd', 'code', 'comment', 'data', 'description', 'duplicate', 'id', 'informational', 'new', 'none', 'not_applicable', 'page[limit]', 'program', 'relationships', 'resolved', 'severity', 'state', 'submission', 'title', 'triaged', 'type', 'unresolved', 'vulnerability_url']

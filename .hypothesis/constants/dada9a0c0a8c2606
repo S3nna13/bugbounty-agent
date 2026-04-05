@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/agents/exploit.py
+# hypothesis_version: 6.151.10
+
+['.', '_', 'active_approved', 'agent_exploit_start', 'blocked', 'engagement_id', 'exploit', 'exploit_skip:no_urls', 'nuclei', 'nuclei.jsonl', 'reason', 'replace', 'target', 'tool', 'urls.txt']

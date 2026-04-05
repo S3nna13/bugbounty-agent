@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/platforms/intigriti.py
+# hypothesis_version: 6.151.10
+
+[100, 'Accept', 'Authorization', 'Content-Type', 'accepted', 'application/json', 'description', 'duplicate', 'endpoint', 'id', 'informative', 'intigriti', 'limit', 'message', 'new', 'none', 'not_applicable', 'programId', 'records', 'resolved', 'severity', 'state', 'status', 'title', 'triage', 'value']

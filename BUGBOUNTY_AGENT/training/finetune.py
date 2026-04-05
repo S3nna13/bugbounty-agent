@@ -1,44 +1,30 @@
 from __future__ import annotations
+
+import subprocess
+import sys
 from pathlib import Path
+from typing import Any
+
 from BUGBOUNTY_AGENT.logging import get_logger
 
 log = get_logger(__name__)
 
-def _launch_hf_job(api, dataset_repo: str, base_model: str, hub_repo: str) -> str:
+_TRAIN_SCRIPT = Path(__file__).parent / "train.py"
+
+
+def _launch_hf_job(api: Any, dataset_repo: str, base_model: str, hub_repo: str) -> str:
     """Launch QLoRA fine-tuning via HuggingFace Jobs API."""
     try:
-        # Build the training script inline — avoids needing a separate file in the repo
-        train_script = """
-import os
-from datasets import load_dataset
-from trl import SFTTrainer, SFTConfig
-from transformers import AutoModelForCausalLM, AutoTokenizer
-from peft import LoraConfig
-_base_model = os.environ["BB_BASE_MODEL"]
-_dataset_repo = os.environ["BB_DATASET_REPO"]
-_hub_repo = os.environ["BB_HUB_REPO"]
-model = AutoModelForCausalLM.from_pretrained(_base_model, load_in_4bit=True)
-tokenizer = AutoTokenizer.from_pretrained(_base_model)
-dataset = load_dataset(_dataset_repo, split="train")
-trainer = SFTTrainer(
-    model=model, tokenizer=tokenizer, train_dataset=dataset,
-    args=SFTConfig(output_dir="./output", num_train_epochs=3,
-                   per_device_train_batch_size=4, fp16=True),
-    peft_config=LoraConfig(r=16, lora_alpha=32, target_modules="all-linear"),
-    dataset_text_field="text",
-)
-trainer.train()
-trainer.model.push_to_hub(_hub_repo)
-tokenizer.push_to_hub(_hub_repo)
-"""
         job = api.create_job(
             docker_image="huggingface/trl-latest",
-            command=["python", "-c", train_script],
+            command=[
+                "python", str(_TRAIN_SCRIPT),
+                "--base-model", base_model,
+                "--dataset-repo", dataset_repo,
+                "--hub-repo", hub_repo,
+            ],
             environment={
-                "HF_TOKEN": api.token,
-                "BB_BASE_MODEL": base_model,
-                "BB_DATASET_REPO": dataset_repo,
-                "BB_HUB_REPO": hub_repo,
+                "HF_TOKEN": {"secret": "HF_TOKEN"},
             },
         )
         return job.id
@@ -58,7 +44,7 @@ class FineTuner:
             log.warning("finetune_skip_no_hf_token")
             return None
         try:
-            import huggingface_hub
+            import huggingface_hub  # noqa: F401
             api = huggingface_hub.HfApi(token=self._token)
             dataset_repo = hub_repo + "-dataset"
             api.create_repo(dataset_repo, repo_type="dataset", exist_ok=True, private=True)
@@ -74,3 +60,22 @@ class FineTuner:
         except Exception as e:
             log.error("finetune_error", error=str(e))
             return None
+
+    def launch_local(self, train_jsonl: Path, *, hub_repo: str,
+                     dataset_repo: str) -> subprocess.CompletedProcess:
+        """Run training locally via subprocess (useful for dev/testing)."""
+        cmd = [
+            sys.executable, str(_TRAIN_SCRIPT),
+            "--base-model", self._base_model,
+            "--dataset-repo", dataset_repo,
+            "--hub-repo", hub_repo,
+            "--local-dataset", str(train_jsonl),
+        ]
+        # Build a clean env that excludes sensitive tokens from logs/child env
+        import os
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN")
+        }
+        log.info("finetune_local_start", cmd=cmd)
+        return subprocess.run(cmd, check=True, env=clean_env)

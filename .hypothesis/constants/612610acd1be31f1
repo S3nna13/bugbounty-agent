@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/policy/schema.py
+# hypothesis_version: 6.151.10
+
+[0.1, 2.0, 1000.0, 3600, 86400, '.', '/', ':', '://', 'Bug bounty / VDP URL', '[', ']', 'active_approved', 'api', 'arjun', 'critical', 'dalfox', 'discovery', 'dnsx', 'domains', 'gau', 'gitleaks', 'gowitness', 'graphql-cop', 'high', 'hosts', 'httpx', 'info', 'katana', 'low', 'medium', 'misconfiguration', 'naabu', 'nuclei', 'passive_safe', 'semgrep', 'sqlmap', 'subfinder', 'tech', 'trivy', 'trufflehog', 'utf-8', 'web', 'zap']

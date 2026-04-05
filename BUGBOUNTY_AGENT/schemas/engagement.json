@@ -4,11 +4,14 @@
   "type": "object",
   "required": ["id", "name", "status", "scope_path", "data_dir"],
   "properties": {
-    "id": { "type": "string" },
-    "name": { "type": "string" },
-    "status": { "type": "string" },
-    "scope_path": { "type": "string" },
-    "data_dir": { "type": "string" },
-    "created_at": { "type": "string" }
+    "id": { "type": "string", "format": "uuid" },
+    "name": { "type": "string", "minLength": 1 },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "active", "paused", "completed", "cancelled"]
+    },
+    "scope_path": { "type": "string", "minLength": 1 },
+    "data_dir": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" }
   }
 }

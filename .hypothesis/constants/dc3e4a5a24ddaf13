@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/orchestrator/parsers.py
+# hypothesis_version: 6.151.10
+
+[443, 3306, 5432, 5601, 6379, 8000, 8080, 8443, 8888, 9200, 27017, '.', 'CWE-16', 'CWE-284', 'Nuclei finding', 'amazonaws.com', 'azurewebsites.net', 'cloudapp.net', 'cname', 'dnsx', 'fastly.net', 'ghost.io', 'github.io', 'herokuapp.com', 'high', 'host', 'hypothesis', 'info', 'interchange', 'low', 'naabu', 'name', 'nuclei', 'nuclei_jsonl', 'port', 'protocol', 'provider', 'raw_record', 'readthedocs.io', 'replace', 'rule_id', 'severity', 'shopify.com', 'source', 'statuspage.io', 'surge.sh', 'tcp', 'template-id', 'template_id', 'tool', 'tumblr.com', 'unified', 'utf-8', 'wordpress.com', 'zendesk.com']

@@ -2,9 +2,12 @@
 
 Submodules:
 
-- `policy/` — `ScopeManifest`, `PolicyEngine`, append-only `AuditLog`
+- `policy/` — `ScopeManifest`, `PolicyEngine`, `guards`, `nuclei_params`, append-only `AuditLog`
+- `ingest/` — SARIF → `FindingRecord` normalization
+- `export/` — SARIF path bundling for DefectDojo-style import
+- `ml/` — optional triage stubs (`[ml]` extra)
 - `evidence/` — SQLite + blob directory
-- `tools/` — subprocess runners and adapters (subfinder, httpx, nuclei, semgrep, trivy)
+- `tools/` — subprocess runners and adapters (subfinder, httpx, nuclei, semgrep, trivy, gitleaks, ZAP REST)
 - `orchestrator/` — LangGraph DAG
 - `reporting/` — Jinja2 Markdown + draft CVSS vectors
 - `rag/` — keyword retrieval over CWE snippets

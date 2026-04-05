@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/model_router/ollama.py
+# hypothesis_version: 6.151.10
+
+[120, 200, 'content', 'llama3', 'message', 'messages', 'model', 'role', 'stream', 'system', 'user']

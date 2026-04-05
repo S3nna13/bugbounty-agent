@@ -1,11 +1,14 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.agents.pool import AgentTask
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
 from BUGBOUNTY_AGENT.reporting.report import render_report
+
 
 @dataclass
 class ReportAgent:

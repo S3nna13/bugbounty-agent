@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/param_discovery.py
+# hypothesis_version: 6.151.10
+
+[600.0, '--stable', '-i', '-oJ', '-t', 'arjun', 'arjun.err', 'arjun.json', 'arjun.stdout']

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/cli.py
+# hypothesis_version: 6.151.10
+
+[300, 500, "'--from'", '--base-engagement', '--base-model', '--code-path', '--compare', '--current-engagement', '--data-dir', '--dry-run', '--engagement-id', '--from', '--interval', '--json-logs', '--log-level', '--model', '--platform', '--program', '--push-to', '--samples', '--scope', '--session-id', '--suite', '.bb_agent_data', 'BB_JSON_LOGS', 'BB_LOG_LEVEL', 'Data directory', 'INFO', '[DRY RUN] ', '[\\w.-]+/[\\w.-]+', '__main__', 'all', 'audit.jsonl', 'backend', 'bugcrowd', 'chat', 'claude', 'claude-opus-4-6', 'cyberseqeval', 'diff', 'engagement_id', 'engagement_started', 'error', 'eval', 'finetune', 'h1', 'hackerone', 'hub_repo', 'internal', 'intigriti', 'local', 'model', 'model_backend', 'name', 'pull', 'report_path', 'run', 'run-auto', 'scope', 'scope_path', 'scope_yaml', 'set-default', 'status', 'submit', 'sync', 'train.jsonl', 'watch', 'yeswehack']

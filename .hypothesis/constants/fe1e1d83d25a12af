@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/session.py
+# hypothesis_version: 6.151.10
+
+['content', 'created_at', 'engagement_id', 'id', 'model', 'name', 'role']

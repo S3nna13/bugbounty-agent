@@ -1,0 +1,3 @@
+[workspace]
+members = ["bb_scope", "bb_validators", "bb_audit"]
+resolver = "2"

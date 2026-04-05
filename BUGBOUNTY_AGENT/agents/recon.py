@@ -1,12 +1,16 @@
 from __future__ import annotations
+
+import re
 from dataclasses import dataclass
 from pathlib import Path
+
 from BUGBOUNTY_AGENT.agents.pool import AgentTask
 from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
-from BUGBOUNTY_AGENT.policy.guards import guard_tool
 from BUGBOUNTY_AGENT.policy.engine import PolicyEngine
+from BUGBOUNTY_AGENT.policy.guards import guard_tool
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
+
 
 @dataclass
 class ReconAgent:
@@ -24,7 +28,7 @@ class ReconAgent:
         d = policy.allow_target_host(task.target)
         if not d.allowed:
             return f"recon_out_of_scope:{task.target}"
-        wd = self.data_dir / "recon" / task.target.replace(".", "_")
+        wd = self.data_dir / "recon" / re.sub(r"[^a-zA-Z0-9_-]", "_", task.target)
         wd.mkdir(parents=True, exist_ok=True)
         self.audit.append("agent_recon_start",
                           {"tool": task.tool, "target": task.target,

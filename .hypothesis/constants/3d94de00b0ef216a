@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/reporting/remediation.py
+# hypothesis_version: 6.151.10
+
+[', ', 'CWE-', 'CWE-22', 'CWE-269', 'CWE-287', 'CWE-352', 'CWE-434', 'CWE-476', 'CWE-502', 'CWE-611', 'CWE-77', 'CWE-78', 'CWE-79', 'CWE-862', 'CWE-89', 'CWE-918', 'CWE-94', '[REDACTED]', '^ASSISTANT\\s*:', '^SYSTEM\\s*:', '^USER\\s*:', 'remediation', 'unknown']

@@ -10,9 +10,10 @@ def test_eval_result_fields():
 
 def test_internal_suite_runs_without_model():
     harness = EvalHarness(model_router=None)
-    with patch.object(harness, "_load_bigvul_sample",
-                      return_value=[{"text": "SQL injection", "label": "1"},
-                                    {"text": "safe code", "label": "0"}]):
+    _samples = [{"text": "SQL injection", "label": "1"},
+                {"text": "safe code", "label": "0"}]
+    with patch.object(harness, "_load_diversevul_sample", return_value=_samples), \
+         patch.object(harness, "_load_bigvul_sample", return_value=_samples):
         result = harness.run_internal_suite()
     assert isinstance(result, EvalResult)
     assert 0.0 <= result.f1 <= 1.0

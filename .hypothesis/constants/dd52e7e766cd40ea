@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/intel/cache.py
+# hypothesis_version: 6.151.10
+
+['.tmp', 'expires_at', 'key', 'value', 'w']

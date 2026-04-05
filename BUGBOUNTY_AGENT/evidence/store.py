@@ -2,27 +2,24 @@
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
+import logging as _logging
 import sqlite3
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
 
 from BUGBOUNTY_AGENT.evidence.models import (
-    AssetRecord,
     EngagementRecord,
     EvidenceRecord,
     FindingRecord,
     ToolRunRecord,
 )
 
-
-def _connect(db_path: Path) -> sqlite3.Connection:
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
-    conn.row_factory = sqlite3.Row
-    return conn
+_logger = _logging.getLogger(__name__)
 
 
 SCHEMA = """
@@ -127,6 +124,10 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
 """
 
 
+def _utc_now_iso() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat()
+
+
 class EvidenceStore:
     def __init__(self, base_dir: str | Path) -> None:
         self.base_dir = Path(base_dir)
@@ -134,16 +135,25 @@ class EvidenceStore:
         self.db_path = self.base_dir / "bb_agent.sqlite3"
         self.blobs = self.base_dir / "blobs"
         self.blobs.mkdir(parents=True, exist_ok=True)
-        conn = _connect(self.db_path)
-        try:
-            conn.executescript(SCHEMA)
-            conn.commit()
-        finally:
-            conn.close()
 
-    def _conn(self) -> sqlite3.Connection:
-        c = _connect(self.db_path)
-        return c
+        # Single long-lived connection, protected by a lock for thread safety.
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._conn.executescript(SCHEMA)
+        self._conn.commit()
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        import contextlib
+        with contextlib.suppress(Exception):
+            self._conn.close()
+
+    # ------------------------------------------------------------------
+    # Engagements
+    # ------------------------------------------------------------------
 
     def create_engagement(self, name: str, scope_path: str) -> EngagementRecord:
         eid = str(uuid.uuid4())
@@ -152,9 +162,8 @@ class EvidenceStore:
         rec = EngagementRecord(
             id=eid, name=name, scope_path=scope_path, data_dir=data_dir, status="running"
         )
-        conn = self._conn()
-        try:
-            conn.execute(
+        with self._lock:
+            self._conn.execute(
                 "INSERT INTO engagements (id, name, status, scope_path, created_at, data_dir) VALUES (?,?,?,?,?,?)",
                 (
                     rec.id,
@@ -165,10 +174,20 @@ class EvidenceStore:
                     rec.data_dir,
                 ),
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
         return rec
+
+    def update_engagement_status(self, engagement_id: str, status: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE engagements SET status=? WHERE id=?",
+                (status, engagement_id),
+            )
+            self._conn.commit()
+
+    # ------------------------------------------------------------------
+    # Blobs
+    # ------------------------------------------------------------------
 
     def write_blob(self, engagement_id: str, content: bytes, ext: str = ".bin") -> tuple[str, str, str]:
         h = hashlib.sha256(content).hexdigest()
@@ -180,6 +199,10 @@ class EvidenceStore:
         rel = str(path.relative_to(self.base_dir))
         return h, str(path), rel
 
+    # ------------------------------------------------------------------
+    # Evidence
+    # ------------------------------------------------------------------
+
     def add_evidence(
         self, engagement_id: str, kind: str, content: bytes, ext: str, meta: dict[str, Any]
     ) -> EvidenceRecord:
@@ -188,16 +211,17 @@ class EvidenceStore:
         rec = EvidenceRecord(
             id=eid, engagement_id=engagement_id, kind=kind, path=abs_path, sha256=sha, meta=meta
         )
-        conn = self._conn()
-        try:
-            conn.execute(
+        with self._lock:
+            self._conn.execute(
                 "INSERT INTO evidence (id, engagement_id, kind, path, sha256, meta) VALUES (?,?,?,?,?,?)",
                 (rec.id, rec.engagement_id, rec.kind, rec.path, rec.sha256, json.dumps(meta)),
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
         return rec
+
+    # ------------------------------------------------------------------
+    # Tool runs
+    # ------------------------------------------------------------------
 
     def add_tool_run(
         self,
@@ -220,9 +244,8 @@ class EvidenceStore:
             stderr_path=stderr_path,
             duration_ms=duration_ms,
         )
-        conn = self._conn()
-        try:
-            conn.execute(
+        with self._lock:
+            self._conn.execute(
                 """INSERT INTO tool_runs (id, engagement_id, tool, argv_summary, exit_code, stdout_path, stderr_path, duration_ms, created_at)
                 VALUES (?,?,?,?,?,?,?,?,?)""",
                 (
@@ -237,16 +260,17 @@ class EvidenceStore:
                     rec.created_at.isoformat(),
                 ),
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
         return rec
 
+    # ------------------------------------------------------------------
+    # Findings
+    # ------------------------------------------------------------------
+
     def add_finding(self, finding: FindingRecord) -> None:
-        conn = self._conn()
-        try:
-            conn.execute(
-                """INSERT INTO findings (id, engagement_id, title, description, cwe_ids, severity_guess, status, evidence_ids, raw)
+        with self._lock:
+            self._conn.execute(
+                """INSERT OR IGNORE INTO findings (id, engagement_id, title, description, cwe_ids, severity_guess, status, evidence_ids, raw)
                 VALUES (?,?,?,?,?,?,?,?,?)""",
                 (
                     finding.id,
@@ -260,18 +284,32 @@ class EvidenceStore:
                     json.dumps(finding.raw),
                 ),
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
+
+    def update_finding(self, finding: FindingRecord) -> None:
+        with self._lock:
+            self._conn.execute(
+                """UPDATE findings
+                SET title=?, description=?, cwe_ids=?, severity_guess=?, status=?, evidence_ids=?, raw=?
+                WHERE id=?""",
+                (
+                    finding.title,
+                    finding.description,
+                    json.dumps(finding.cwe_ids),
+                    finding.severity_guess,
+                    finding.status,
+                    json.dumps(finding.evidence_ids),
+                    json.dumps(finding.raw),
+                    finding.id,
+                ),
+            )
+            self._conn.commit()
 
     def list_findings(self, engagement_id: str) -> list[FindingRecord]:
-        conn = self._conn()
-        try:
-            rows = conn.execute(
+        with self._lock:
+            rows = self._conn.execute(
                 "SELECT * FROM findings WHERE engagement_id = ?", (engagement_id,)
             ).fetchall()
-        finally:
-            conn.close()
         out: list[FindingRecord] = []
         for r in rows:
             out.append(
@@ -289,73 +327,60 @@ class EvidenceStore:
             )
         return out
 
+    # ------------------------------------------------------------------
+    # Training samples
+    # ------------------------------------------------------------------
+
     def add_training_sample(self, *, engagement_id: str, finding_id: str,
                              text: str, label: str, severity: str, platform: str) -> None:
-        import datetime
-        conn = self._conn()
-        try:
-            conn.execute(
+        with self._lock:
+            self._conn.execute(
                 "INSERT INTO training_samples VALUES (?,?,?,?,?,?,?,?)",
                 (str(uuid.uuid4()), engagement_id, finding_id, text, label, severity,
-                 platform, datetime.datetime.utcnow().isoformat())
+                 platform, _utc_now_iso())
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
 
     def list_training_samples(self) -> list[dict]:
-        conn = self._conn()
-        try:
-            rows = conn.execute("SELECT * FROM training_samples").fetchall()
-        finally:
-            conn.close()
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM training_samples").fetchall()
         return [dict(r) for r in rows]
 
     def count_training_samples(self) -> int:
-        conn = self._conn()
-        try:
-            result = conn.execute("SELECT COUNT(*) FROM training_samples").fetchone()[0]
-        finally:
-            conn.close()
+        with self._lock:
+            result = self._conn.execute("SELECT COUNT(*) FROM training_samples").fetchone()[0]
         return result
+
+    # ------------------------------------------------------------------
+    # Platform reports
+    # ------------------------------------------------------------------
 
     def add_platform_report(self, *, engagement_id: str, finding_id: str,
                              platform: str, program_handle: str,
                              platform_report_id: str, status: str) -> None:
-        import datetime
-        now = datetime.datetime.utcnow().isoformat()
+        now = _utc_now_iso()
         try:
-            conn = self._conn()
-            try:
-                conn.execute(
+            with self._lock:
+                self._conn.execute(
                     "INSERT INTO platform_reports VALUES (?,?,?,?,?,?,?,?,?)",
                     (str(uuid.uuid4()), engagement_id, finding_id, platform,
                      program_handle, platform_report_id, status, now, now)
                 )
-                conn.commit()
-            finally:
-                conn.close()
-        except Exception:
-            pass  # duplicate platform_report_id — already submitted
+                self._conn.commit()
+        except Exception as exc:
+            _logger.warning("add_platform_report failed (possibly duplicate): %s", exc)
 
     def update_platform_report_status(self, platform_report_id: str, status: str) -> None:
-        import datetime
-        conn = self._conn()
-        try:
-            conn.execute(
+        with self._lock:
+            self._conn.execute(
                 "UPDATE platform_reports SET status=?, updated_at=? WHERE platform_report_id=?",
-                (status, datetime.datetime.utcnow().isoformat(), platform_report_id)
+                (status, _utc_now_iso(), platform_report_id)
             )
-            conn.commit()
-        finally:
-            conn.close()
+            self._conn.commit()
 
     def list_platform_reports(self, engagement_id: str) -> list[dict]:
-        conn = self._conn()
-        try:
-            rows = conn.execute(
+        with self._lock:
+            rows = self._conn.execute(
                 "SELECT * FROM platform_reports WHERE engagement_id=?", (engagement_id,)
             ).fetchall()
-        finally:
-            conn.close()
         return [dict(r) for r in rows]

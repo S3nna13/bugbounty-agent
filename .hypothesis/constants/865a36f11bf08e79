@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/crawl.py
+# hypothesis_version: 6.151.10
+
+[900.0, '-d', '-jc', '-jsonl', '-list', '-o', '-rl', '-silent', 'a', 'endpoint', 'katana', 'katana.err', 'katana.jsonl', 'katana.stdout', 'replace', 'request', 'utf-8']

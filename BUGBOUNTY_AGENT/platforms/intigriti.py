@@ -1,6 +1,14 @@
 from __future__ import annotations
+
+import logging
+import time
 from typing import Any
+
+import httpx
+
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+
+logger = logging.getLogger(__name__)
 
 _STATE_MAP = {
     "new": ReportStatus.PENDING,
@@ -12,14 +20,43 @@ _STATE_MAP = {
     "duplicate": ReportStatus.DUPLICATE,
 }
 _BASE = "https://api.intigriti.com/core/researcher/v1"
+_TOKEN_URL = "https://login.intigriti.com/connect/token"
 
 
 class IntigritiAdapter:
-    def __init__(self, client_secret: str = "") -> None:
+    def __init__(self, client_id: str = "", client_secret: str = "") -> None:
+        self._client_id = client_id
         self._secret = client_secret
+        self._access_token: str | None = None
+        self._token_expires_at: float = 0.0
+
+    def _get_access_token(self) -> str:
+        """Exchange client credentials for an OAuth 2.0 access token, with caching."""
+        now = time.monotonic()
+        if self._access_token and now < self._token_expires_at:
+            return self._access_token
+
+        resp = httpx.post(
+            _TOKEN_URL,
+            data={
+                "grant_type": "client_credentials",
+                "client_id": self._client_id,
+                "client_secret": self._secret,
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        body = resp.json()
+        self._access_token = body["access_token"]
+        # Cache with a 60-second safety margin
+        expires_in = body.get("expires_in", 3600)
+        self._token_expires_at = now + max(expires_in - 60, 0)
+        return self._access_token  # type: ignore[return-value]
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._secret}",
+        token = self._get_access_token()
+        return {"Authorization": f"Bearer {token}",
                 "Accept": "application/json",
                 "Content-Type": "application/json"}
 
@@ -27,7 +64,6 @@ class IntigritiAdapter:
         if not self._secret:
             return []
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/submissions",
                           params={"programId": program_handle, "limit": 100},
                           headers=self._headers(), timeout=30)
@@ -46,7 +82,8 @@ class IntigritiAdapter:
                     platform="intigriti",
                 ))
             return out
-        except Exception:
+        except Exception as exc:
+            logger.warning("intigriti list_reports failed: %s", exc)
             return []
 
     def submit_report(self, title: str, description: str, severity: str,
@@ -54,7 +91,6 @@ class IntigritiAdapter:
         if not self._secret:
             raise ValueError("INTIGRITI_CLIENT_SECRET not set")
         try:
-            import httpx
             payload = {
                 "programId": program_handle,
                 "title": title,
@@ -73,34 +109,33 @@ class IntigritiAdapter:
         if not self._secret:
             return ReportStatus.PENDING
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/submissions/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             state = r.json().get("state", {}).get("status", "new")
             return _STATE_MAP.get(state, ReportStatus.PENDING)
-        except Exception:
+        except Exception as exc:
+            logger.warning("intigriti get_report_status failed for %s: %s", report_id, exc)
             return ReportStatus.PENDING
 
     def sync_scope(self, program_handle: str) -> dict[str, Any]:
         if not self._secret:
             return {}
         try:
-            import httpx
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
             return r.json()
-        except Exception:
+        except Exception as exc:
+            logger.warning("intigriti sync_scope failed for %s: %s", program_handle, exc)
             return {}
 
     def add_comment(self, report_id: str, comment: str) -> None:
         if not self._secret:
             return
         try:
-            import httpx
             httpx.post(f"{_BASE}/submissions/{report_id}/comments",
                        json={"message": comment},
                        headers=self._headers(), timeout=30)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("intigriti add_comment failed for %s: %s", report_id, exc)

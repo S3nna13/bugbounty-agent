@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/agent.py
+# hypothesis_version: 6.151.10
+
+[4096, 'assistant', 'chat_llm_call', 'chat_llm_response', 'claude-opus-4-6', 'content', 'end_turn', 'id', 'input', 'input_tokens', 'iterations', 'message_count', 'model', 'name', 'output_tokens', 'role', 'session_id', 'stop_reason', 'text', 'tool_result', 'tool_use', 'tool_use_id', 'type', 'user']

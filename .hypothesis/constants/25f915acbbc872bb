@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/ingest/sarif.py
+# hypothesis_version: 6.151.10
+
+[500, 8000, '2.1', 'CWE', 'CWE-', '^CWE-\\d+', 'artifactLocation', 'cvss', 'cvssVector', 'cvss_base_vector', 'cvssv3_vector', 'cwe', 'cwes', 'driver', 'error', 'fullDescription', 'high', 'hypothesis', 'id', 'interchange', 'level', 'locations', 'low', 'medium', 'message', 'name', 'none', 'note', 'physicalLocation', 'properties', 'region', 'replace', 'results', 'ruleId', 'rule_id', 'rules', 'runs', 'sarif', 'sarif_level', 'shortDescription', 'source', 'startLine', 'tags', 'text', 'tool', 'unified', 'unknown', 'uri', 'utf-8', 'version', 'warning']

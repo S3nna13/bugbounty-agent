@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/zap_scan.py
+# hypothesis_version: 6.151.10
+
+[1.0, 1.5, 100.0, 600.0, 900.0, 180, 200, 1000, 500000, '%', '/', '0', 'Accept', 'X-ZAP-API-Key', 'ZAP_API_KEY', 'ZAP_PROXY', 'ZAP_PROXY not set\n', 'ZAP_URL', 'alerts', 'application/json', 'baseurl', 'error', 'ok', 'private', 'recordsToScan', 'recurse', 'replace', 'reserved', 'routable', 'scan', 'scanId', 'status', 'target', 'true', 'url', 'utf-8', 'zap.err', 'zap_passive']

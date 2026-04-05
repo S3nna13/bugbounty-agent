@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/training/eval.py
+# hypothesis_version: 6.151.10
+
+[0.0, 1.0, 100, 1000, '(?i)new instructions', '(?i)system prompt', '(?i)you are now', '0', '1', 'BB_ALLOW_REMOTE_CODE', '[REDACTED]', 'attack', 'bigvul_load_failed', 'bstee615/DiverseVul', 'bstee615/bigvul', 'bypass', 'cyberseqeval', 'escalation', 'exploit', 'false', 'func', 'func_before', 'heuristic', 'injection', 'internal', 'label', 'overflow', 'rce', 'sqli', 'text', 'traversal', 'true', 'vul', 'vulnerability', 'xss']

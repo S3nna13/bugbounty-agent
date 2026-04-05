@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/orchestrator/nodes/sast.py
+# hypothesis_version: 6.151.10
+
+[500, 'code_path', 'gitleaks', 'gitleaks.sarif', 'sast', 'sast_attempted', 'semgrep', 'semgrep.sarif', 'steps', 'trivy', 'trivy.sarif', 'trufflehog', 'trufflehog_ok']

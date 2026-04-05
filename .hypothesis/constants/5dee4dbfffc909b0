@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/runner.py
+# hypothesis_version: 6.151.10
+
+[600.0, 1000, 'amass', 'arjun', 'dalfox', 'dnsx', 'feroxbuster', 'ffuf', 'gau', 'gowitness', 'graphql-cop', 'httpx', 'naabu', 'nikto', 'nmap', 'nuclei', 'pyshark', 'semgrep', 'sqlmap', 'subfinder', 'theHarvester', 'trufflehog', 'wb', 'wfuzz']

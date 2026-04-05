@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/dns.py
+# hypothesis_version: 6.151.10
+
+[300.0, '-json', '-l', '-o', '-rl', 'A', 'AAAA', 'CAA', 'CNAME', 'MX', 'NS', 'PTR', 'SOA', 'SRV', 'TXT', 'a', 'cname', 'dnsx', 'dnsx.err', 'dnsx.jsonl', 'dnsx.stdout', 'mx', 'ns', 'txt']
