@@ -42,7 +42,7 @@ from BUGBOUNTY_AGENT.tools.adapters.param_discovery import run_arjun  # noqa: F4
 from BUGBOUNTY_AGENT.tools.adapters.recon import run_httpx, run_subfinder  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.scan import run_nuclei, run_semgrep, run_trivy_fs  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.screenshot import run_gowitness  # noqa: F401
-from BUGBOUNTY_AGENT.tools.adapters.secrets import run_gitleaks  # noqa: F401
+from BUGBOUNTY_AGENT.tools.adapters.secrets import run_gitleaks, run_trufflehog  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.sqli import run_sqlmap  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.url_enum import run_gau  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox  # noqa: F401

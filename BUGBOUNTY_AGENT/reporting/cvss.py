@@ -10,14 +10,14 @@ logger = logging.getLogger(__name__)
 try:
     import cvss as _cvss_lib
 
-    def score_from_vector(vector: str) -> float:
+    def score_from_vector(vector: str) -> float | None:
         """Compute CVSS v3.1 base score from a vector string using the cvss library."""
         return float(_cvss_lib.CVSS3(vector).base_score)
 except ImportError:
-    def score_from_vector(vector: str) -> float:  # type: ignore[misc]
-        """Fallback: return 0.0 and log warning when cvss library is not installed."""
+    def score_from_vector(vector: str) -> float | None:  # type: ignore[misc]
+        """Fallback: return None when cvss library is not installed."""
         logger.warning("cvss library not installed, cannot compute score from vector: %s", vector)
-        return 0.0
+        return None
 
 
 _DRAFT_DISCLAIMER = " (DRAFT \u2014 pending manual CVSS assessment)"
@@ -53,17 +53,17 @@ def approximate_base_score_from_severity(severity: str) -> float:
     """
     vector = _raw_vector_for_severity(severity.lower())
     computed = score_from_vector(vector)
-    if computed > 0.0:
+    if computed is not None:  # Library available, trust the result even if 0.0
         return computed
     # Fallback approximate scores if library is unavailable
-    _FALLBACK_SCORES = {
+    _STATIC_FALLBACK: dict[str, float] = {
         "critical": 9.8,
         "high": 7.1,
         "medium": 4.2,
         "low": 2.4,
         "info": 0.0,
     }
-    return _FALLBACK_SCORES.get(severity.lower(), 4.0)
+    return _STATIC_FALLBACK.get(severity.lower(), 4.0)
 
 
 def parse_cvss_vector(vector: str) -> dict[str, Any]:

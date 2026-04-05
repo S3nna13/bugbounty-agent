@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sys
-import types
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,25 +10,19 @@ from BUGBOUNTY_AGENT.ingest.sarif import sarif_results_to_findings
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
     RunContext,
-    _findings_lock,
+    _persist_findings,
 )
 from BUGBOUNTY_AGENT.policy.guards import guard_tool
 
 logger = logging.getLogger(__name__)
 
 
-def _graph_mod() -> types.ModuleType:
-    """Late-bound reference to the graph module so mock.patch targets work."""
-    return sys.modules["BUGBOUNTY_AGENT.orchestrator.graph"]
-
-
 def make_sast_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     def _node(state: GraphState) -> GraphState:
-        # Resolve tool functions through graph module for test-patch compatibility
-        _g = _graph_mod()
-        run_semgrep = _g.run_semgrep
-        run_trivy_fs = _g.run_trivy_fs
-        run_gitleaks = _g.run_gitleaks
+        tools = ctx.tools()
+        run_semgrep = tools.run_semgrep
+        run_trivy_fs = tools.run_trivy_fs
+        run_gitleaks = tools.run_gitleaks
 
         steps = list(state.get("steps") or [])
         code = state.get("code_path")
@@ -56,10 +48,9 @@ def make_sast_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     sr.duration_ms,
                 )
                 sf = wd / "semgrep.sarif"
-                with _findings_lock:
-                    ctx.findings.extend(
-                        sarif_results_to_findings(sf, ctx.engagement_id, "semgrep")
-                    )
+                _persist_findings(
+                    ctx, sarif_results_to_findings(sf, ctx.engagement_id, "semgrep")
+                )
             except FileNotFoundError as e:
                 steps.append(f"semgrep_skip:{e}")
         if guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "trivy", steps):
@@ -75,10 +66,9 @@ def make_sast_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     tr.duration_ms,
                 )
                 tf = wd / "trivy.sarif"
-                with _findings_lock:
-                    ctx.findings.extend(
-                        sarif_results_to_findings(tf, ctx.engagement_id, "trivy")
-                    )
+                _persist_findings(
+                    ctx, sarif_results_to_findings(tf, ctx.engagement_id, "trivy")
+                )
             except FileNotFoundError as e:
                 steps.append(f"trivy_skip:{e}")
         if guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "gitleaks", steps):
@@ -94,15 +84,14 @@ def make_sast_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     gr.duration_ms,
                 )
                 gf = wd / "gitleaks.sarif"
-                with _findings_lock:
-                    ctx.findings.extend(
-                        sarif_results_to_findings(gf, ctx.engagement_id, "gitleaks")
-                    )
+                _persist_findings(
+                    ctx, sarif_results_to_findings(gf, ctx.engagement_id, "gitleaks")
+                )
             except FileNotFoundError as e:
                 steps.append(f"gitleaks_skip:{e}")
         if guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "trufflehog", steps):
             try:
-                from BUGBOUNTY_AGENT.tools.adapters.secrets import run_trufflehog
+                run_trufflehog = ctx.tools().run_trufflehog
                 thr = run_trufflehog(cp, wd)
                 ctx.store.add_tool_run(
                     ctx.engagement_id, "trufflehog",

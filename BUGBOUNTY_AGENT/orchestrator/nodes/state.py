@@ -67,6 +67,7 @@ class ToolBindings:
     run_linkfinder: Any = None
     run_testssl: Any = None
     run_xsstrike: Any = None
+    run_trufflehog: Any = None
 
 
 def _default_tool_bindings() -> ToolBindings:
@@ -105,6 +106,7 @@ def _default_tool_bindings() -> ToolBindings:
         run_linkfinder=graph_mod.run_linkfinder,
         run_testssl=graph_mod.run_testssl,
         run_xsstrike=graph_mod.run_xsstrike,
+        run_trufflehog=graph_mod.run_trufflehog,
     )
 
 
