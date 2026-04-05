@@ -37,8 +37,21 @@ def guard_tool(
         return False
 
     # 2. Validate target scope — use the first non-None value
-    scope_target = target or host or domain
-    if scope_target:
+    scope_target = next((v for v in (target, host, domain) if v is not None), None)
+    if scope_target is not None:
+        if not scope_target.strip():
+            reason = f"empty_target_rejected:{tool_name}"
+            steps.append(reason)
+            audit.append(
+                "target_denied",
+                {
+                    "tool": tool_name,
+                    "target": repr(scope_target),
+                    "reason": "empty_target",
+                    "engagement_id": engagement_id,
+                },
+            )
+            return False
         try:
             td = policy.check_target(scope_target)
         except Exception as exc:
@@ -68,8 +81,8 @@ def guard_tool(
                 },
             )
             return False
-    elif scope_target is None:
-        # No target provided — log a warning but allow through
+    else:
+        # No target provided at all — log but allow through
         logger.debug("guard_tool called for %s without target/host/domain", tool_name)
 
     return True
