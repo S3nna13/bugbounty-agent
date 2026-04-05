@@ -18,6 +18,13 @@ logger = logging.getLogger(__name__)
 
 _COSINE_THRESHOLD = 0.92  # Findings with similarity > this are considered duplicates
 
+_SEVERITY_ORDER = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1}
+
+
+def _severity_key(finding: FindingRecord) -> int:
+    """Return numeric severity for ordering (higher = more severe)."""
+    return _SEVERITY_ORDER.get((finding.severity_guess or "").lower(), 0)
+
 # Module-level model cache — avoids reloading SentenceTransformer on every call
 _MODEL_CACHE: dict[str, Any] = {}
 _MODEL_LOCK = threading.Lock()
@@ -150,8 +157,8 @@ def _semantic_dedup(findings: list[FindingRecord]) -> list[FindingRecord]:
 
     keep_indices: set[int] = set()
     for members in clusters.values():
-        # Pick the member with the longest description
-        best = max(members, key=lambda idx: len(findings[idx].description))
+        # Pick the member with highest severity first, then longest description
+        best = max(members, key=lambda idx: (_severity_key(findings[idx]), len(findings[idx].description)))
         keep_indices.add(best)
 
     return [f for i, f in enumerate(findings) if i in keep_indices]

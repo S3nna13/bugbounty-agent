@@ -40,7 +40,7 @@ def _build_bidirectional_synonym_map(
     for key, expansions in raw.items():
         result.setdefault(key, []).extend(expansions)
         for expansion in expansions:
-            if expansion not in result.get(key, []) or key != expansion:
+            if expansion not in result.get(key, []) and key != expansion:
                 result.setdefault(expansion, [])
                 if key not in result[expansion]:
                     result[expansion].append(key)
@@ -182,8 +182,8 @@ def build_vector_index(
             _INDEX_BUILT = True
             return True
 
-        except Exception:
-            _INDEX_BUILT = True
+        except Exception as exc:
+            logger.warning("Vector index build failed (will retry next call): %s", exc)
             return False
 
 
