@@ -6,7 +6,7 @@ import html as _html
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader
 
 from BUGBOUNTY_AGENT.evidence.models import FindingRecord
 from BUGBOUNTY_AGENT.reporting.cvss import (
@@ -103,7 +103,7 @@ def render_report(
     tmpl_dir = Path(__file__).resolve().parent / "templates"
     env = Environment(
         loader=FileSystemLoader(str(tmpl_dir)),
-        autoescape=select_autoescape(["html", "xml", "md"]),
+        autoescape=False,  # Markdown output — escape manually, not via Jinja2
     )
     tmpl = env.get_template("report.md.j2")
     rows = []
