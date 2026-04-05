@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
+from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool_with_retry as run_tool, which_or_raise
 
 
 def run_dalfox(
@@ -26,7 +26,7 @@ def run_dalfox(
     if blind_xss_callback:
         argv.extend(["--blind", blind_xss_callback])
     if rate_limit is not None and rate_limit > 0:
-        argv.extend(["--delay", str(1000 // rate_limit)])
+        argv.extend(["--delay", str(max(1, 1000 // rate_limit))])
     return run_tool(
         argv,
         cwd=out_dir,

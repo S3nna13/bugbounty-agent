@@ -125,7 +125,13 @@ class NVDClient:
         results: dict[str, dict[str, Any]] = {}
         has_api_key = bool(os.environ.get("NVD_API_KEY", ""))
         for idx, cve_id in enumerate(cve_ids):
-            # L6: Rate-limit when no API key (NVD enforces 5 req/30s)
+            # Check cache first to avoid unnecessary rate-limit sleep
+            cache_key = f"nvd:{cve_id.upper()}"
+            cached = get_cached(cache_key, _NVD_TTL, _NVD_CACHE_PATH)
+            if cached is not None:
+                results[cve_id.upper()] = cached
+                continue
+            # Cache miss — rate limit before API call
             if not has_api_key and idx > 0:
                 time.sleep(6)
             data = self.fetch_cve(cve_id)
