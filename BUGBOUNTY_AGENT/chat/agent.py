@@ -90,12 +90,19 @@ class ChatAgent:
 
     def load_scope(self, scope_yaml: str) -> str:
         """Load a ScopeManifest and create a new engagement. Returns status string."""
-        # Reject symlinks to prevent scope-file hijacking
-        raw_path = Path(scope_yaml)
-        if raw_path.is_symlink():
-            raise ValueError(f"Scope file must not be a symlink (security policy): {scope_yaml}")
-
         try:
+            # Reject symlinks to prevent scope-file hijacking
+            raw_path = Path(scope_yaml)
+            if raw_path.is_symlink():
+                raise ValueError(f"Scope file must not be a symlink (security policy): {scope_yaml}")
+
+            resolved = raw_path.resolve()
+            # Jail scope files to current working directory or data_dir
+            allowed_roots = [Path.cwd().resolve(), self.data_dir.resolve()]
+            if not any(str(resolved).startswith(str(root)) for root in allowed_roots):
+                raise ValueError(
+                    f"Scope file must be under the working directory or data directory: {scope_yaml}"
+                )
             manifest, policy, eng_id, s_path, new_data_dir = (
                 self._context.load_scope(
                     scope_yaml,
