@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import logging
 import os
+import signal
 import shutil
 import subprocess
+import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,6 +18,9 @@ from tenacity import RetryError, retry, retry_if_result, stop_after_attempt, wai
 from BUGBOUNTY_AGENT.sandbox.executor import ALLOWED_ENV_KEYS
 
 logger = logging.getLogger(__name__)
+
+_ACTIVE_PROCS: dict[int, subprocess.Popen[bytes]] = {}
+_ACTIVE_PROCS_LOCK = threading.Lock()
 
 TOOL_BINARY_ALLOWLIST = {
     "subfinder", "httpx", "nuclei", "dnsx", "naabu",
@@ -42,6 +47,43 @@ def which_or_raise(binary: str) -> str:
     if not p:
         raise FileNotFoundError(f"Required tool not found on PATH: {binary}")
     return p
+
+
+def _register_proc(proc: subprocess.Popen[bytes]) -> None:
+    with _ACTIVE_PROCS_LOCK:
+        _ACTIVE_PROCS[id(proc)] = proc
+
+
+def _unregister_proc(proc: subprocess.Popen[bytes]) -> None:
+    with _ACTIVE_PROCS_LOCK:
+        _ACTIVE_PROCS.pop(id(proc), None)
+
+
+def _terminate_proc(proc: subprocess.Popen[bytes]) -> None:
+    try:
+        if os.name != "nt":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:
+                proc.kill()
+        else:
+            proc.kill()
+    except ProcessLookupError:
+        return
+    except Exception:
+        logger.warning("failed to terminate tool process pid=%s", proc.pid, exc_info=True)
+
+
+def terminate_active_tools() -> int:
+    """Kill all currently running tool subprocesses.
+
+    Returns the number of processes that were targeted for termination.
+    """
+    with _ACTIVE_PROCS_LOCK:
+        procs = list(_ACTIVE_PROCS.values())
+    for proc in procs:
+        _terminate_proc(proc)
+    return len(procs)
 
 
 def run_tool(
@@ -74,15 +116,19 @@ def run_tool(
                 stdout=so,
                 stderr=se,
                 env=merged_env,
+                start_new_session=(os.name != "nt"),
             )
+            _register_proc(proc)
             try:
                 proc.wait(timeout=timeout_sec)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                _terminate_proc(proc)
                 proc.wait()
                 exit_code = -1
             else:
                 exit_code = int(proc.returncode)
+            finally:
+                _unregister_proc(proc)
     except Exception as exc:
         logger.error("run_tool failed for %s: %s", list(argv), exc, exc_info=True)
         exit_code = -2
@@ -121,15 +167,23 @@ def run_tool_with_retry(
     stderr_path: Path,
     env: dict[str, str] | None = None,
     max_attempts: int = 3,
+    retry_on_timeout: bool = True,
 ) -> RunResult:
     """Wrapper around :func:`run_tool` that retries on transient failures.
 
-    Retries when exit_code is -1 (timeout) or -2 (launch failure) using
-    exponential backoff.  Returns the last :class:`RunResult` on exhaustion.
+    When retry_on_timeout=False, timeout (exit_code=-1) is NOT retried.
+    This should be set for active/destructive tools (sqlmap, dalfox, commix).
+    Launch failures (exit_code=-2) are always retried.
     """
+    transient_codes = set(_TRANSIENT_EXIT_CODES)
+    if not retry_on_timeout:
+        transient_codes.discard(-1)
+
+    def _is_retry_worthy(result: RunResult) -> bool:
+        return result.exit_code in transient_codes
 
     @retry(
-        retry=retry_if_result(_is_transient_failure),
+        retry=retry_if_result(_is_retry_worthy),
         stop=stop_after_attempt(max_attempts),
         wait=wait_exponential(multiplier=1, min=1, max=30),
         reraise=False,
