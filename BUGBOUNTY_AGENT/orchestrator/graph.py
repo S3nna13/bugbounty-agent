@@ -47,6 +47,7 @@ from BUGBOUNTY_AGENT.tools.adapters.sqli import run_sqlmap  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.url_enum import run_gau  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.xss import run_dalfox  # noqa: F401
 from BUGBOUNTY_AGENT.tools.adapters.zap_scan import run_zap_passive_spider  # noqa: F401
+from BUGBOUNTY_AGENT.tools.runner import terminate_active_tools
 
 logger = logging.getLogger(__name__)
 
@@ -58,11 +59,11 @@ from BUGBOUNTY_AGENT.orchestrator.nodes.validate import node_validate  # noqa: E
 def node_merge(state: GraphState) -> GraphState:
     """Merge node for parallel recon+sast branches.
 
-    LangGraph fan-in: both branches write to 'steps'. This node is a
-    no-op pass-through — LangGraph merges list fields automatically when
-    using TypedDict state and parallel edges.
+    Returns only the steps key — LangGraph merges Annotated[list, operator.add]
+    fields automatically. Returning non-annotated fields from a fan-in node
+    would raise InvalidUpdateError.
     """
-    return state
+    return {"steps": state.get("steps") or []}
 
 
 def build_graph(ctx: RunContext) -> Any:
@@ -167,12 +168,17 @@ def run_graph(
         try:
             return fut.result(timeout=timeout)
         except concurrent.futures.TimeoutError:
+            terminated = terminate_active_tools()
             fut.cancel()
             # Attempt to shut down the pool immediately, cancelling pending work
             pool.shutdown(wait=False, cancel_futures=True)
             audit.append(
                 "engagement_timeout",
-                {"seconds": timeout, "engagement_id": engagement_id},
+                {
+                    "seconds": timeout,
+                    "engagement_id": engagement_id,
+                    "terminated_tool_processes": terminated,
+                },
             )
             return {
                 **init,
