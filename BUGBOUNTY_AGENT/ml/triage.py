@@ -93,9 +93,10 @@ def _get_ner_pipeline() -> Any | None:
             )
             _PIPELINE_CACHE["ner"] = pipe
             return pipe
-        except Exception:
+        except Exception as exc:
             # Model not available offline / download failed — return None gracefully
-            _PIPELINE_CACHE["ner"] = None
+            # Don't cache on failure — let it retry next call
+            logger.warning("NER pipeline load failed (will retry next call): %s", exc)
             return None
 
 
@@ -232,7 +233,7 @@ def enrich_finding_with_ml(finding: FindingRecord) -> FindingRecord:
     raw["ml"] = {
         "entities": entities,
         "entity_density": score,
-        "model": "SecureBERT2.0-NER" if triage_available() else "heuristic",
+        "model": _NER_MODEL if triage_available() else "heuristic",
     }
 
     # Merge NER-extracted CWEs into the finding's cwe_ids

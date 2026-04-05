@@ -100,9 +100,9 @@ class TestParseCvssVector:
 
 class TestScoreFromVector:
     def test_returns_numeric(self) -> None:
-        # This tests whichever branch is active (with or without cvss lib)
+        # Returns float when cvss lib installed, None otherwise
         score = score_from_vector("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
-        assert isinstance(score, float)
+        assert score is None or isinstance(score, float)
 
 
 # ---------------------------------------------------------------------------

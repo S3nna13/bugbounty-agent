@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+from BUGBOUNTY_AGENT.platforms.rate_limit import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ class BugcrowdAdapter:
         if not self._key:
             return []
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/submissions",
                           params={"program": program_handle, "page[limit]": 100},
                           headers=self._headers(), timeout=30)
@@ -66,6 +68,7 @@ class BugcrowdAdapter:
             }, "relationships": {"program": {"data": {
                 "type": "program", "attributes": {"code": program_handle}
             }}}}}
+            rate_limit()
             r = httpx.post(f"{_BASE}/submissions", json=payload,
                            headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -77,6 +80,7 @@ class BugcrowdAdapter:
         if not self._key:
             return ReportStatus.PENDING
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/submissions/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -90,6 +94,7 @@ class BugcrowdAdapter:
         if not self._key:
             return {}
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -102,6 +107,7 @@ class BugcrowdAdapter:
         if not self._key:
             return
         try:
+            rate_limit()
             httpx.post(f"{_BASE}/submissions/{report_id}/comments",
                        json={"data": {"type": "comment",
                                       "attributes": {"body": comment}}},

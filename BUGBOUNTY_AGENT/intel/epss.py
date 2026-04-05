@@ -47,6 +47,7 @@ def get_epss_scores_batch(cve_ids: list[str]) -> dict[str, float]:
         )
 
     result: dict[str, float] = {}
+    any_failed = False
     for i in range(0, len(cve_ids), 100):
         chunk = cve_ids[i : i + 100]
         cve_param = ",".join(chunk)
@@ -59,9 +60,10 @@ def get_epss_scores_batch(cve_ids: list[str]) -> dict[str, float]:
             for item in data.get("data", []):
                 result[item["cve"]] = float(item["epss"])
         except Exception as exc:
+            any_failed = True
             logger.warning("epss_batch_fetch_failed: %s", exc)
 
-    if result:
+    if result and not any_failed:
         set_cached(cache_key, result, _EPSS_TTL, _EPSS_CACHE_PATH)
     return result
 

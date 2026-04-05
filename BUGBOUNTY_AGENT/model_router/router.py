@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -12,22 +13,27 @@ log = get_logger(__name__)
 _ollama_available: bool | None = None
 _ollama_checked_at: float = 0.0
 _OLLAMA_CHECK_TTL = 30.0  # seconds
+_ollama_lock = threading.Lock()
 
 
 def _check_ollama_available(url: str) -> bool:
     """Check Ollama availability with a cached TTL to avoid repeated network calls."""
     global _ollama_available, _ollama_checked_at
     now = time.monotonic()
-    if _ollama_available is not None and (now - _ollama_checked_at) < _OLLAMA_CHECK_TTL:
-        return _ollama_available
+    with _ollama_lock:
+        if _ollama_available is not None and (now - _ollama_checked_at) < _OLLAMA_CHECK_TTL:
+            return _ollama_available
+    # Check outside lock (network call)
     try:
         import httpx
         r = httpx.get(f"{url}/api/tags", timeout=2)
-        _ollama_available = r.status_code == 200
+        available = r.status_code == 200
     except Exception:
-        _ollama_available = False
-    _ollama_checked_at = now
-    return _ollama_available
+        available = False
+    with _ollama_lock:
+        _ollama_available = available
+        _ollama_checked_at = time.monotonic()
+    return available
 
 
 class ModelRouter:

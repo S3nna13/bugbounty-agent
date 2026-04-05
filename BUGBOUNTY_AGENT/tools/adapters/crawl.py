@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool, which_or_raise
+from BUGBOUNTY_AGENT.tools.runner import RunResult, run_tool_with_retry as run_tool, which_or_raise
 
 
 def run_katana(
@@ -90,24 +90,27 @@ def merge_katana_urls(
 
     existing: set[str] = set()
     if urls_file.exists():
-        existing = set(urls_file.read_text(encoding="utf-8").splitlines())
+        with open(urls_file, encoding="utf-8") as f:
+            for raw_line in f:
+                existing.add(raw_line.rstrip("\n"))
 
     new_urls: list[str] = []
-    for line in katana_jsonl.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-            # katana JSON output has "request.endpoint" or "endpoint" field
-            url = obj.get("endpoint") or (obj.get("request") or {}).get("endpoint", "")
-            if url and url not in existing:
-                if scope_check_fn is not None and not scope_check_fn(url):
-                    continue
-                existing.add(url)
-                new_urls.append(url)
-        except (json.JSONDecodeError, AttributeError):
-            continue
+    with open(katana_jsonl, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+                # katana JSON output has "request.endpoint" or "endpoint" field
+                url = obj.get("endpoint") or (obj.get("request") or {}).get("endpoint", "")
+                if url and url not in existing:
+                    if scope_check_fn is not None and not scope_check_fn(url):
+                        continue
+                    existing.add(url)
+                    new_urls.append(url)
+            except (json.JSONDecodeError, AttributeError):
+                continue
 
     if new_urls:
         with urls_file.open("a", encoding="utf-8") as f:

@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformReport, ReportStatus
+from BUGBOUNTY_AGENT.platforms.rate_limit import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ class YesWeHackAdapter:
         if not self._token:
             return []
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/reports",
                           params={"program": program_handle, "page": 1, "nb_results_per_page": 100},
                           headers=self._headers(), timeout=30)
@@ -68,6 +70,7 @@ class YesWeHackAdapter:
                 "impact": description,
                 "endpoint": url,
             }
+            rate_limit()
             r = httpx.post(f"{_BASE}/reports", json=payload,
                            headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -79,6 +82,7 @@ class YesWeHackAdapter:
         if not self._token:
             return ReportStatus.PENDING
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/reports/{report_id}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -92,6 +96,7 @@ class YesWeHackAdapter:
         if not self._token:
             return {}
         try:
+            rate_limit()
             r = httpx.get(f"{_BASE}/programs/{program_handle}",
                           headers=self._headers(), timeout=30)
             r.raise_for_status()
@@ -104,6 +109,7 @@ class YesWeHackAdapter:
         if not self._token:
             return
         try:
+            rate_limit()
             httpx.post(f"{_BASE}/reports/{report_id}/comments",
                        json={"message": comment},
                        headers=self._headers(), timeout=30)

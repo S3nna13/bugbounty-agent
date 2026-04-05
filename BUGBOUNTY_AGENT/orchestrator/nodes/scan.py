@@ -233,6 +233,173 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             except FileNotFoundError as e:
                 steps.append(f"xsstrike_skip:{e}")
 
+        # --- Remaining v6 tool expansions ---
+
+        # Smuggler — HTTP request smuggling (active_approved only)
+        if (manifest.smuggling_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()):
+            wd_smug = ctx.data_dir / "smuggler"
+            wd_smug.mkdir(parents=True, exist_ok=True)
+            try:
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
+                    url_line = url_line.strip()
+                    if url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "smuggler", steps, target=url_line):
+                        sr = tools.run_smuggler(url_line, wd_smug)
+                        ctx.store.add_tool_run(ctx.engagement_id, "smuggler", " ".join(sr.argv)[:500], sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms)
+                steps.append("smuggler_ok")
+            except FileNotFoundError as e:
+                steps.append(f"smuggler_skip:{e}")
+
+        # SSRFmap — SSRF testing (active_approved only)
+        if (manifest.ssrf_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
+                and urls.exists()):
+            wd_ssrf = ctx.data_dir / "ssrfmap"
+            wd_ssrf.mkdir(parents=True, exist_ok=True)
+            try:
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
+                    url_line = url_line.strip()
+                    if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "ssrfmap", steps, target=url_line):
+                        sr = tools.run_ssrfmap(url_line, wd_ssrf)
+                        ctx.store.add_tool_run(ctx.engagement_id, "ssrfmap", " ".join(sr.argv)[:500], sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms)
+                steps.append("ssrfmap_ok")
+            except FileNotFoundError as e:
+                steps.append(f"ssrfmap_skip:{e}")
+
+        # ffuf — content discovery
+        if (manifest.fuzz_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "ffuf", steps)):
+            wd_fuzz = ctx.data_dir / "ffuf"
+            wd_fuzz.mkdir(parents=True, exist_ok=True)
+            try:
+                # Use first URL as base for fuzzing
+                first_url = ""
+                for line in urls.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if line.startswith("http"):
+                        first_url = line
+                        break
+                if first_url:
+                    fuzz_url = first_url.rstrip("/") + "/FUZZ"
+                    wordlist = ctx.data_dir / "wordlist.txt"
+                    if wordlist.exists():
+                        fr = tools.run_ffuf(fuzz_url, wordlist, wd_fuzz, rate_limit=_rate_limit_int(manifest))
+                        ctx.store.add_tool_run(ctx.engagement_id, "ffuf", " ".join(fr.argv)[:500], fr.exit_code, fr.stdout_path, fr.stderr_path, fr.duration_ms)
+                        steps.append("ffuf_ok")
+                    else:
+                        steps.append("ffuf_skip:no_wordlist")
+                else:
+                    steps.append("ffuf_skip:no_http_url")
+            except FileNotFoundError as e:
+                steps.append(f"ffuf_skip:{e}")
+
+        # Nikto — web server scanning
+        if (manifest.nikto_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "nikto", steps)):
+            wd_nikto = ctx.data_dir / "nikto"
+            wd_nikto.mkdir(parents=True, exist_ok=True)
+            try:
+                first_url = ""
+                for line in urls.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if line.startswith("http"):
+                        first_url = line
+                        break
+                if first_url and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "nikto", steps, target=first_url):
+                    nr = tools.run_nikto(first_url, wd_nikto)
+                    ctx.store.add_tool_run(ctx.engagement_id, "nikto", " ".join(nr.argv)[:500], nr.exit_code, nr.stdout_path, nr.stderr_path, nr.duration_ms)
+                    steps.append("nikto_ok")
+                else:
+                    steps.append("nikto_skip:no_http_url")
+            except FileNotFoundError as e:
+                steps.append(f"nikto_skip:{e}")
+
+        # JWT Tool — JWT testing (requires JWTs found in scan output)
+        if (manifest.jwt_enabled
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "jwt_tool", steps)):
+            wd_jwt = ctx.data_dir / "jwt_tool"
+            wd_jwt.mkdir(parents=True, exist_ok=True)
+            # JWT tokens would be extracted from scan results — placeholder for integration
+            steps.append("jwt_tool_ready")
+
+        # testssl.sh — TLS configuration
+        if (manifest.tls_enabled
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "testssl.sh", steps)):
+            wd_tls = ctx.data_dir / "testssl"
+            wd_tls.mkdir(parents=True, exist_ok=True)
+            try:
+                first_url = ""
+                for line in urls.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if line.startswith("https://"):
+                        first_url = line
+                        break
+                if first_url:
+                    from urllib.parse import urlparse
+                    host = urlparse(first_url).netloc
+                    if host:
+                        tr = tools.run_testssl(host, wd_tls)
+                        ctx.store.add_tool_run(ctx.engagement_id, "testssl.sh", " ".join(tr.argv)[:500], tr.exit_code, tr.stdout_path, tr.stderr_path, tr.duration_ms)
+                        steps.append("testssl_ok")
+                else:
+                    steps.append("testssl_skip:no_https_url")
+            except FileNotFoundError as e:
+                steps.append(f"testssl_skip:{e}")
+
+        # WhatWeb — technology fingerprinting
+        if urls.exists() and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "whatweb", steps):
+            wd_ww = ctx.data_dir / "whatweb"
+            wd_ww.mkdir(parents=True, exist_ok=True)
+            try:
+                first_url = ""
+                for line in urls.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if line.startswith("http"):
+                        first_url = line
+                        break
+                if first_url and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "whatweb", steps, target=first_url):
+                    wr = tools.run_whatweb(first_url, wd_ww)
+                    ctx.store.add_tool_run(ctx.engagement_id, "whatweb", " ".join(wr.argv)[:500], wr.exit_code, wr.stdout_path, wr.stderr_path, wr.duration_ms)
+                    steps.append("whatweb_ok")
+            except FileNotFoundError as e:
+                steps.append(f"whatweb_skip:{e}")
+
+        # S3Scanner — cloud bucket enumeration
+        if (manifest.cloud_enum_enabled
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "s3scanner", steps)):
+            wd_s3 = ctx.data_dir / "s3scanner"
+            wd_s3.mkdir(parents=True, exist_ok=True)
+            bucket_file = ctx.data_dir / "buckets.txt"
+            if bucket_file.exists():
+                try:
+                    sr = tools.run_s3scanner(bucket_file, wd_s3)
+                    ctx.store.add_tool_run(ctx.engagement_id, "s3scanner", " ".join(sr.argv)[:500], sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms)
+                    steps.append("s3scanner_ok")
+                except FileNotFoundError as e:
+                    steps.append(f"s3scanner_skip:{e}")
+            else:
+                steps.append("s3scanner_skip:no_bucket_file")
+
+        # LinkFinder — JS endpoint extraction
+        if urls.exists() and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "linkfinder", steps):
+            wd_lf = ctx.data_dir / "linkfinder"
+            wd_lf.mkdir(parents=True, exist_ok=True)
+            try:
+                for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
+                    url_line = url_line.strip()
+                    if url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "linkfinder", steps, target=url_line):
+                        lr = tools.run_linkfinder(url_line, wd_lf)
+                        ctx.store.add_tool_run(ctx.engagement_id, "linkfinder", " ".join(lr.argv)[:500], lr.exit_code, lr.stdout_path, lr.stderr_path, lr.duration_ms)
+                steps.append("linkfinder_ok")
+            except FileNotFoundError as e:
+                steps.append(f"linkfinder_skip:{e}")
+
         return {"steps": steps}
 
     return _node

@@ -140,7 +140,11 @@ class ToolDispatcher:
                 "tool_output_flagged",
                 {"reason": check.get("reason"), "action": action, "tool": tool_name},
             )
-            return f"[Output flagged ({action}): {check.get('reason')}]\n{output[:500]}"
+            return (
+                f"[Tool output flagged: {check.get('reason')}. "
+                f"Output length: {len(output)} bytes. "
+                f"Action: {action}. Raw content withheld from context.]"
+            )
         return output
 
     def _summarize_tool_output(self, output: str, tool_name: str) -> str:
