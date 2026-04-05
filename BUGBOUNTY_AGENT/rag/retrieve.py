@@ -40,7 +40,7 @@ def _build_bidirectional_synonym_map(
     for key, expansions in raw.items():
         result.setdefault(key, []).extend(expansions)
         for expansion in expansions:
-            if expansion not in result.get(key, []) and key != expansion:
+            if key != expansion:
                 result.setdefault(expansion, [])
                 if key not in result[expansion]:
                     result[expansion].append(key)
