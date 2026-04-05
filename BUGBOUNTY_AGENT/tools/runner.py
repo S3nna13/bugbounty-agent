@@ -32,6 +32,8 @@ TOOL_BINARY_ALLOWLIST = {
     "commix", "tplmap", "crlfuzz",
     "corsy", "jwt_tool", "smuggler",
     "ssrfmap", "ffuf", "nikto",
+    "retire", "whatweb", "s3scanner",
+    "linkfinder", "testssl.sh", "xsstrike",
 }
 
 

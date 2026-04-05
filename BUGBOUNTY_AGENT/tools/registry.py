@@ -179,6 +179,36 @@ REGISTRY: dict[str, ToolSpec] = {
         frozenset({"network"}),
         "Web server vulnerability scanner",
     ),
+    "linkfinder": ToolSpec(
+        "linkfinder",
+        frozenset({"network"}),
+        "JavaScript endpoint and URL extraction",
+    ),
+    "testssl.sh": ToolSpec(
+        "testssl.sh",
+        frozenset({"network"}),
+        "TLS/SSL configuration analysis",
+    ),
+    "xsstrike": ToolSpec(
+        "xsstrike",
+        frozenset({"network", "destructive"}),
+        "Advanced XSS scanner with DOM-based and WAF bypass",
+    ),
+    "retire": ToolSpec(
+        "retire",
+        frozenset({"disk"}),
+        "JavaScript SCA — detect vulnerable JS libraries",
+    ),
+    "whatweb": ToolSpec(
+        "whatweb",
+        frozenset({"network"}),
+        "Technology fingerprinting",
+    ),
+    "s3scanner": ToolSpec(
+        "s3scanner",
+        frozenset({"network"}),
+        "S3 bucket misconfiguration scanner",
+    ),
 }
 
 

@@ -128,6 +128,8 @@ class ScopeManifest(BaseModel):
     ssrf_enabled: bool = Field(default=False, description="Run SSRFmap SSRF scanner (active_approved only)")
     fuzz_enabled: bool = Field(default=False, description="Run ffuf content discovery")
     nikto_enabled: bool = Field(default=False, description="Run Nikto web server scanner")
+    cloud_enum_enabled: bool = Field(default=False, description="Run S3Scanner cloud bucket enumeration")
+    tls_enabled: bool = Field(default=False, description="Run testssl.sh TLS/SSL configuration analysis")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",
