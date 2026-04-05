@@ -29,6 +29,7 @@ TOOL_BINARY_ALLOWLIST = {
     "trivy", "alterx", "wafw00f", "nomore403", "osv-scanner",
     "subzy", "notify", "interactsh-client", "feroxbuster",
     "schemathesis", "vulnhuntr", "uncover",
+    "commix", "tplmap", "crlfuzz",
 }
 
 

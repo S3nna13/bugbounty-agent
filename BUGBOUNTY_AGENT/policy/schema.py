@@ -119,6 +119,9 @@ class ScopeManifest(BaseModel):
     nvd_enabled: bool = Field(default=False, description="Enrich findings with NVD CVE data")
     epss_enabled: bool = Field(default=False, description="Enrich findings with EPSS exploitation probability")
     kev_enabled: bool = Field(default=False, description="Flag findings with CVEs in CISA KEV catalog")
+    cmdi_enabled: bool = Field(default=False, description="Run Commix command injection scanner (active_approved only)")
+    ssti_enabled: bool = Field(default=False, description="Run tplmap SSTI scanner (active_approved only)")
+    crlf_enabled: bool = Field(default=False, description="Run CRLFuzz CRLF injection scanner")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",

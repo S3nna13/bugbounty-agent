@@ -134,6 +134,21 @@ REGISTRY: dict[str, ToolSpec] = {
         frozenset({"network"}),
         "Asset discovery via Shodan, Censys, and Fofa",
     ),
+    "commix": ToolSpec(
+        "commix",
+        frozenset({"network", "destructive"}),
+        "Command injection detection and exploitation",
+    ),
+    "tplmap": ToolSpec(
+        "tplmap",
+        frozenset({"network", "destructive"}),
+        "Server-side template injection scanner",
+    ),
+    "crlfuzz": ToolSpec(
+        "crlfuzz",
+        frozenset({"network"}),
+        "CRLF injection scanner",
+    ),
 }
 
 
