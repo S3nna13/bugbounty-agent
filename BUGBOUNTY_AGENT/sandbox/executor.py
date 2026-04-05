@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import re
 import subprocess
+import uuid
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,11 @@ class ContainerExecutor:
         validate_argv(argv)
 
         safe_env = {k: v for k, v in (env or {}).items() if k in ALLOWED_ENV_KEYS}
+        container_name = f"bb-tool-{uuid.uuid4().hex[:12]}"
 
         docker_cmd = [
             "docker", "run", "--rm",
+            "--name", container_name,
             "--network", network,
             "--cap-drop", "ALL",
             "--no-new-privileges",
@@ -105,14 +108,9 @@ class ContainerExecutor:
             )
             return result.returncode, result.stdout, result.stderr
         except subprocess.TimeoutExpired as exc:
-            # Kill the container on timeout
+            # Kill only the specific container by name
             try:
-                ps_result = subprocess.run(
-                    ["docker", "ps", "-q", "--filter", f"ancestor={self.image}"],
-                    capture_output=True, text=True, timeout=5
-                )
-                for cid in ps_result.stdout.strip().splitlines():
-                    subprocess.run(["docker", "kill", cid], timeout=5)
+                subprocess.run(["docker", "kill", container_name], timeout=5, capture_output=True)
             except Exception as kill_exc:
                 logger.warning("container_kill_failed: %s", kill_exc)
             raise TimeoutError(f"Tool timed out after {timeout}s") from exc

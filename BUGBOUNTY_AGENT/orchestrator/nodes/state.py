@@ -145,5 +145,5 @@ def _persist_findings(ctx: RunContext, findings: list[FindingRecord]) -> None:
         return
     with _findings_lock:
         ctx.findings.extend(findings)
-    for finding in findings:
-        ctx.store.add_finding(finding)
+        for finding in findings:
+            ctx.store.add_finding(finding)
