@@ -31,6 +31,7 @@ TOOL_BINARY_ALLOWLIST = {
     "schemathesis", "vulnhuntr", "uncover",
     "commix", "tplmap", "crlfuzz",
     "corsy", "jwt_tool", "smuggler",
+    "ssrfmap", "ffuf", "nikto",
 }
 
 

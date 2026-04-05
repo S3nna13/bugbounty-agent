@@ -164,6 +164,21 @@ REGISTRY: dict[str, ToolSpec] = {
         frozenset({"network", "destructive"}),
         "HTTP request smuggling detector",
     ),
+    "ssrfmap": ToolSpec(
+        "ssrfmap",
+        frozenset({"network", "destructive"}),
+        "SSRF detection and exploitation",
+    ),
+    "ffuf": ToolSpec(
+        "ffuf",
+        frozenset({"network"}),
+        "Web content discovery and fuzzing",
+    ),
+    "nikto": ToolSpec(
+        "nikto",
+        frozenset({"network"}),
+        "Web server vulnerability scanner",
+    ),
 }
 
 

@@ -125,6 +125,9 @@ class ScopeManifest(BaseModel):
     cors_enabled: bool = Field(default=False, description="Run Corsy CORS misconfiguration scanner")
     jwt_enabled: bool = Field(default=False, description="Run jwt_tool JWT testing")
     smuggling_enabled: bool = Field(default=False, description="Run Smuggler HTTP request smuggling detector (active_approved only)")
+    ssrf_enabled: bool = Field(default=False, description="Run SSRFmap SSRF scanner (active_approved only)")
+    fuzz_enabled: bool = Field(default=False, description="Run ffuf content discovery")
+    nikto_enabled: bool = Field(default=False, description="Run Nikto web server scanner")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",
