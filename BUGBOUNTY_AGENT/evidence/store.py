@@ -151,6 +151,12 @@ class EvidenceStore:
         with contextlib.suppress(Exception):
             self._conn.close()
 
+    def __enter__(self) -> "EvidenceStore":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
     # ------------------------------------------------------------------
     # Engagements
     # ------------------------------------------------------------------
@@ -190,12 +196,17 @@ class EvidenceStore:
     # ------------------------------------------------------------------
 
     def write_blob(self, engagement_id: str, content: bytes, ext: str = ".bin") -> tuple[str, str, str]:
+        import os
+
         h = hashlib.sha256(content).hexdigest()
         sub = self.blobs / engagement_id
         sub.mkdir(parents=True, exist_ok=True)
         path = sub / f"{h}{ext}"
         if not path.exists():
-            path.write_bytes(content)
+            # Atomic write: temp file + os.replace avoids TOCTOU race
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(content)
+            os.replace(str(tmp), str(path))
         rel = str(path.relative_to(self.base_dir))
         return h, str(path), rel
 
@@ -206,10 +217,10 @@ class EvidenceStore:
     def add_evidence(
         self, engagement_id: str, kind: str, content: bytes, ext: str, meta: dict[str, Any]
     ) -> EvidenceRecord:
-        sha, abs_path, _ = self.write_blob(engagement_id, content, ext=ext)
+        sha, abs_path, rel = self.write_blob(engagement_id, content, ext=ext)
         eid = str(uuid.uuid4())
         rec = EvidenceRecord(
-            id=eid, engagement_id=engagement_id, kind=kind, path=abs_path, sha256=sha, meta=meta
+            id=eid, engagement_id=engagement_id, kind=kind, path=rel, sha256=sha, meta=meta
         )
         with self._lock:
             self._conn.execute(
@@ -304,6 +315,34 @@ class EvidenceStore:
                 ),
             )
             self._conn.commit()
+
+    def replace_findings(self, engagement_id: str, findings: list[FindingRecord]) -> None:
+        """Replace the canonical findings set for an engagement in one transaction."""
+        with self._lock:
+            try:
+                self._conn.execute("DELETE FROM findings WHERE engagement_id = ?", (engagement_id,))
+                self._conn.executemany(
+                    """INSERT INTO findings (id, engagement_id, title, description, cwe_ids, severity_guess, status, evidence_ids, raw)
+                    VALUES (?,?,?,?,?,?,?,?,?)""",
+                    [
+                        (
+                            finding.id,
+                            finding.engagement_id,
+                            finding.title,
+                            finding.description,
+                            json.dumps(finding.cwe_ids),
+                            finding.severity_guess,
+                            finding.status,
+                            json.dumps(finding.evidence_ids),
+                            json.dumps(finding.raw),
+                        )
+                        for finding in findings
+                    ],
+                )
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
 
     def list_findings(self, engagement_id: str) -> list[FindingRecord]:
         with self._lock:
