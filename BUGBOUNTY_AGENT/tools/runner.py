@@ -30,6 +30,7 @@ TOOL_BINARY_ALLOWLIST = {
     "subzy", "notify", "interactsh-client", "feroxbuster",
     "schemathesis", "vulnhuntr", "uncover",
     "commix", "tplmap", "crlfuzz",
+    "corsy", "jwt_tool", "smuggler",
 }
 
 

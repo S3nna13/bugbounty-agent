@@ -122,6 +122,9 @@ class ScopeManifest(BaseModel):
     cmdi_enabled: bool = Field(default=False, description="Run Commix command injection scanner (active_approved only)")
     ssti_enabled: bool = Field(default=False, description="Run tplmap SSTI scanner (active_approved only)")
     crlf_enabled: bool = Field(default=False, description="Run CRLFuzz CRLF injection scanner")
+    cors_enabled: bool = Field(default=False, description="Run Corsy CORS misconfiguration scanner")
+    jwt_enabled: bool = Field(default=False, description="Run jwt_tool JWT testing")
+    smuggling_enabled: bool = Field(default=False, description="Run Smuggler HTTP request smuggling detector (active_approved only)")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",

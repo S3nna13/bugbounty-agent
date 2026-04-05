@@ -149,6 +149,21 @@ REGISTRY: dict[str, ToolSpec] = {
         frozenset({"network"}),
         "CRLF injection scanner",
     ),
+    "corsy": ToolSpec(
+        "corsy",
+        frozenset({"network"}),
+        "CORS misconfiguration scanner",
+    ),
+    "jwt_tool": ToolSpec(
+        "jwt_tool",
+        frozenset({"network"}),
+        "JWT security testing",
+    ),
+    "smuggler": ToolSpec(
+        "smuggler",
+        frozenset({"network", "destructive"}),
+        "HTTP request smuggling detector",
+    ),
 }
 
 
