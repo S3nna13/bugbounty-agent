@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import logging
 import re
-import sys
-import types
 from collections.abc import Callable
+from pathlib import Path
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
     RunContext,
-    _findings_lock,
+    _persist_findings,
     _rate_limit_int,
 )
 from BUGBOUNTY_AGENT.orchestrator.parsers import parse_dnsx_jsonl
@@ -21,23 +20,17 @@ from BUGBOUNTY_AGENT.policy.schema import host_in_scope
 logger = logging.getLogger(__name__)
 
 
-def _graph_mod() -> types.ModuleType:
-    """Late-bound reference to the graph module so mock.patch targets work."""
-    return sys.modules["BUGBOUNTY_AGENT.orchestrator.graph"]
-
-
 def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
     def _node(state: GraphState) -> GraphState:
-        # Resolve tool functions through graph module for test-patch compatibility
-        _g = _graph_mod()
-        run_subfinder = _g.run_subfinder
-        run_httpx = _g.run_httpx
-        run_dnsx = _g.run_dnsx
-        run_katana = _g.run_katana
-        run_gau = _g.run_gau
-        run_arjun = _g.run_arjun
-        run_gowitness = _g.run_gowitness
-        merge_katana_urls = _g.merge_katana_urls
+        tools = ctx.tools()
+        run_subfinder = tools.run_subfinder
+        run_httpx = tools.run_httpx
+        run_dnsx = tools.run_dnsx
+        run_katana = tools.run_katana
+        run_gau = tools.run_gau
+        run_arjun = tools.run_arjun
+        run_gowitness = tools.run_gowitness
+        merge_katana_urls = tools.merge_katana_urls
 
         steps = list(state.get("steps") or [])
         manifest = ctx.manifest
@@ -128,8 +121,9 @@ def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                                 dr.duration_ms,
                             )
                             dnsx_out = wd / "dnsx.jsonl"
-                            with _findings_lock:
-                                ctx.findings.extend(parse_dnsx_jsonl(dnsx_out, ctx.engagement_id))
+                            _persist_findings(
+                                ctx, parse_dnsx_jsonl(dnsx_out, ctx.engagement_id)
+                            )
                             steps.append("dnsx_ok")
                         except FileNotFoundError as de:
                             steps.append(f"dnsx_skip:{de}")
@@ -165,6 +159,33 @@ def make_recon_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                                 " ".join(gr.argv)[:500],
                                 gr.exit_code, gr.stdout_path, gr.stderr_path, gr.duration_ms,
                             )
+                            # Scope-filter gau output before merging into URL pipeline
+                            from BUGBOUNTY_AGENT.policy.schema import url_in_scope as _url_in_scope
+                            gau_out_path = Path(gr.stdout_path) if gr.stdout_path else None
+                            if gau_out_path and gau_out_path.is_file():
+                                raw_gau = gau_out_path.read_text(
+                                    encoding="utf-8", errors="replace"
+                                ).splitlines()
+                                in_scope_urls = []
+                                dropped = 0
+                                for u in raw_gau:
+                                    u = u.strip()
+                                    if not u:
+                                        continue
+                                    if _url_in_scope(ctx.manifest, u):
+                                        in_scope_urls.append(u)
+                                    else:
+                                        dropped += 1
+                                if dropped:
+                                    steps.append(f"gau_oos_dropped:{dropped}")
+                                    logger.warning(
+                                        "Dropped %d out-of-scope URLs from gau output", dropped
+                                    )
+                                # Merge in-scope gau URLs into urls.txt
+                                if in_scope_urls:
+                                    merged = ctx.data_dir / "urls.txt"
+                                    with open(merged, "a", encoding="utf-8") as fh:
+                                        fh.write("\n".join(in_scope_urls) + "\n")
                             steps.append("gau_ok")
                         except FileNotFoundError as e:
                             steps.append(f"gau_skip:{e}")
