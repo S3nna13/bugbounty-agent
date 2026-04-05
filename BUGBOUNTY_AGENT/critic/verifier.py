@@ -101,27 +101,19 @@ def verify_finding(
             reason=f"generic_title: '{f.title}' is a known placeholder",
         )
 
-    # Check 5: CVSS cross-consistency
+    # Check 5: CVSS cross-consistency using standard v3.1 thresholds
     cvss_score = f.raw.get("cvss_score") or f.raw.get("cvss")
     if cvss_score is not None and severity:
         try:
             cvss_val = float(cvss_score)
-            if severity == "critical" and cvss_val < 7.0:
+            min_cvss = _SEVERITY_CVSS_MINIMUMS.get(severity, 0.0)
+            if cvss_val < min_cvss:
                 return VerificationResult(
                     passed=False,
                     confidence=0.85,
                     reason=(
                         f"cvss_severity_mismatch: severity='{severity}' "
-                        f"but cvss={cvss_val:.1f} < 7.0"
-                    ),
-                )
-            if severity == "high" and cvss_val < 4.0:
-                return VerificationResult(
-                    passed=False,
-                    confidence=0.8,
-                    reason=(
-                        f"cvss_severity_mismatch: severity='{severity}' "
-                        f"but cvss={cvss_val:.1f} < 4.0"
+                        f"requires cvss>={min_cvss} but got cvss={cvss_val:.1f}"
                     ),
                 )
         except (ValueError, TypeError):
