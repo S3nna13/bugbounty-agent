@@ -1,0 +1,20 @@
+[package]
+name = "bb_audit"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "bb_audit"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = "0.25"
+sha2 = "0.10"
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]

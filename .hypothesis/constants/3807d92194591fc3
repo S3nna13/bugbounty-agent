@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/ml/dedup.py
+# hypothesis_version: 6.151.10
+
+[1e-10, 0.92, 'all-MiniLM-L6-v2']

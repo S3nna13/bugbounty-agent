@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/platforms/yeswehack.py
+# hypothesis_version: 6.151.10
+
+[100, 'Accept', 'Authorization', 'Content-Type', 'accepted', 'application/json', 'criticity', 'cvss', 'description', 'duplicate', 'endpoint', 'fixed', 'id', 'impact', 'informative', 'items', 'message', 'nb_results_per_page', 'none', 'not_applicable', 'page', 'pending', 'program', 'slug', 'status', 'title', 'triage', 'workflow_state', 'yeswehack']

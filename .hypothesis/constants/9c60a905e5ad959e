@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/platforms/hackerone.py
+# hypothesis_version: 6.151.10
+
+[100, 200, 300, 'activity-comment', 'attributes', 'critical', 'data', 'duplicate', 'filter[handle]', 'filter[program][]', 'hackerone', 'high', 'id', 'impact', 'info', 'informational', 'informative', 'low', 'medium', 'message', 'new', 'none', 'not-applicable', 'page[size]', 'program', 'rating', 'relationships', 'report', 'resolved', 'severity', 'severity_rating', 'state', 'title', 'triaged', 'type', 'user']

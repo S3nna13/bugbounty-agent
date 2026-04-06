@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/dispatch.py
+# hypothesis_version: 6.151.10
+
+[500, 2000, 8000, ', ', '-', '.', '_', 'action', 'allow', 'allowed_domains', 'attempted_domain', 'audit', 'block', 'blocked', 'chat_scope_violation', 'chat_tool_dispatch', 'chat_tool_error', 'critical', 'engagement_id', 'error', 'high', 'httpx', 'httpx.txt', 'info', 'list_findings', 'load_scope', 'low', 'medium', 'nuclei', 'nuclei.jsonl', 'query_findings', 'reason', 'recon', 'replace', 'report.md', 'report_path', 'run_full_engagement', 'run_nuclei', 'run_recon', 'scope.yaml', 'session_id', 'show_report', 'show_scope', 'steps', 'subfinder', 'subfinder.txt', 'tool', 'tool_output_blocked', 'tool_output_flagged', 'urls.txt', 'utf-8', 'warn']

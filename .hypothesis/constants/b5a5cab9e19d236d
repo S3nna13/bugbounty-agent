@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/tools.py
+# hypothesis_version: 6.151.10
+
+['critical', 'description', 'high', 'input_schema', 'list_findings', 'load_scope', 'low', 'medium', 'name', 'query_findings', 'run_full_engagement', 'run_nuclei', 'run_recon', 'show_report', 'show_scope']

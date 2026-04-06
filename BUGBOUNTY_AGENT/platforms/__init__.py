@@ -1,7 +1,7 @@
 from BUGBOUNTY_AGENT.platforms.adapter import PlatformAdapter, PlatformReport, ReportStatus
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> type:
     if name == "PlatformBridge":
         from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
         return PlatformBridge

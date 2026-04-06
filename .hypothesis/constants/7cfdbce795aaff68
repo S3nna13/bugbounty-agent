@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/agents/recon.py
+# hypothesis_version: 6.151.10
+
+['.', '_', 'agent_recon_start', 'engagement_id', 'recon', 'subfinder', 'target', 'tool']

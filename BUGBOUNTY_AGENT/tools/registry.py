@@ -13,38 +13,9 @@ class ToolSpec:
     description: str
 
 
-REGISTRY: dict[str, ToolSpec] = {
-    "subfinder": ToolSpec(
-        "subfinder",
-        frozenset({"network"}),
-        "Passive subdomain enumeration",
-    ),
-    "httpx": ToolSpec(
-        "httpx",
-        frozenset({"network"}),
-        "HTTP probing and tech detection",
-    ),
-    "katana": ToolSpec(
-        "katana",
-        frozenset({"network"}),
-        "Web crawling",
-    ),
-    "nuclei": ToolSpec(
-        "nuclei",
-        frozenset({"network"}),
-        "Template-based vulnerability scanning",
-    ),
-    "semgrep": ToolSpec(
-        "semgrep",
-        frozenset({"disk"}),
-        "Static analysis (SAST)",
-    ),
-    "trivy": ToolSpec(
-        "trivy",
-        frozenset({"disk"}),
-        "SCA / misconfiguration scanning",
-    ),
-}
+from BUGBOUNTY_AGENT.tools.tool_defs import get_registry
+
+REGISTRY: dict[str, ToolSpec] = get_registry()
 
 
 def tool_summary() -> dict[str, Any]:

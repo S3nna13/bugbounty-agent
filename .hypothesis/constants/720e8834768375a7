@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/reporting/cvss.py
+# hypothesis_version: 6.151.10
+
+[0.0, 2.4, 4.0, 4.2, 7.1, 9.8, '/', ':', 'CVSS:3.1', 'critical', 'high', 'info', 'low', 'medium', 'raw']

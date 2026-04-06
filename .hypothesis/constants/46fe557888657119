@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/xss.py
+# hypothesis_version: 6.151.10
+
+[600.0, 1000, '--blind', '--delay', '--format', '--no-color', '-o', 'dalfox', 'dalfox.err', 'dalfox.json', 'dalfox.stdout', 'file', 'json']

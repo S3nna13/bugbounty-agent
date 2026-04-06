@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import click
@@ -10,6 +11,30 @@ from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
 from BUGBOUNTY_AGENT.orchestrator.graph import run_graph
 from BUGBOUNTY_AGENT.policy.audit import AuditLog
 from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
+
+logger = logging.getLogger(__name__)
+
+_PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
+                   "intigriti": "intigriti", "yeswehack": "yeswehack"}
+
+
+def _build_platform_adapters(settings: object) -> dict:
+    """Build platform adapter instances from settings (M22: single factory)."""
+    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
+    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
+    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
+    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
+
+    s = settings
+    return {
+        "h1": HackerOneAdapter(api_token=s.hackerone_api_token.get_secret_value()),  # type: ignore[attr-defined]
+        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key.get_secret_value()),  # type: ignore[attr-defined]
+        "intigriti": IntigritiAdapter(
+            client_id=getattr(s, "intigriti_client_id", ""),
+            client_secret=s.intigriti_client_secret.get_secret_value(),  # type: ignore[attr-defined]
+        ),
+        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token.get_secret_value()),  # type: ignore[attr-defined]
+    }
 
 
 @click.group()
@@ -49,14 +74,31 @@ def main(ctx: click.Context, json_logs: bool, log_level: str) -> None:
     default=False,
     help="Acknowledge active_approved Nuclei posture (required with scan_mode: active_approved)",
 )
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    default=False,
+    help="Validate scope and show plan without executing",
+)
 def run_cmd(
     scope_yaml: str,
     data_dir: Path,
     code_path: str | None,
     approve_active_scan: bool,
+    dry_run: bool,
 ) -> None:
     """Run one engagement from a scope manifest (YAML)."""
     manifest = ScopeManifest.from_yaml(scope_yaml)
+    if dry_run:
+        click.echo(f"[DRY RUN] Scope: {manifest.name}")
+        click.echo(f"  Domains: {manifest.domains}")
+        click.echo(f"  Hosts: {manifest.hosts}")
+        click.echo(f"  Scan mode: {manifest.scan_mode}")
+        click.echo(f"  Allowed tools: {manifest.allow_tools}")
+        click.echo(f"  Rate limits: {manifest.rate_limits}")
+        click.echo("\n  Planned execution order: validate \u2192 recon \u2192 sast \u2192 scan \u2192 report")
+        click.echo("  No tools will be executed.")
+        return
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
     eng = store.create_engagement(manifest.name, str(Path(scope_yaml).resolve()))
@@ -89,6 +131,21 @@ def run_cmd(
         click.echo(f"Report: {state['report_path']}")
     if state.get("error"):
         click.echo(f"Error: {state['error']}", err=True)
+
+
+@main.command("diff")
+@click.option("--base-engagement", required=True, help="Baseline engagement ID")
+@click.option("--current-engagement", required=True, help="Current engagement ID")
+@click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"), help="Data directory")
+def diff_cmd(base_engagement: str, current_engagement: str, data_dir: Path) -> None:
+    """Compare findings between two engagements."""
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.reporting.baseline import compare_engagements, render_baseline_report
+
+    store = EvidenceStore(data_dir)
+    result = compare_engagements(store, base_engagement, current_engagement)
+    report = render_baseline_report(result)
+    click.echo(report)
 
 
 @main.command("chat")
@@ -146,19 +203,10 @@ def chat_cmd(
 @click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
 def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
     """Pull live program scope from a bug bounty platform."""
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
     from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
-    }
-    scope_data = adapters[platform].sync_scope(program)
+    adapters = _build_platform_adapters(s)
+    scope_data = adapters[platform].sync_scope(program)  # type: ignore[attr-defined]
     click.echo(f"Synced scope from {platform}/{program}: {scope_data}")
 
 
@@ -172,23 +220,13 @@ def sync_cmd(platform: str, program: str, data_dir: Path) -> None:
 def submit_cmd(engagement_id: str, platform: str, program: str,
                data_dir: Path, dry_run: bool) -> None:
     """Submit findings from an engagement to a bug bounty platform."""
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
-    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
-    from BUGBOUNTY_AGENT.policy.audit import AuditLog
     from BUGBOUNTY_AGENT.config import get_settings
-    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
-                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
+    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
-    }
+    adapters = _build_platform_adapters(s)
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
@@ -196,7 +234,7 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
                             audit=audit, engagement_id=engagement_id,
                             platform_name=_PLATFORM_NAMES[platform])
     findings = store.list_findings(engagement_id)
-    submitted, skipped = 0, 0
+    submitted, skipped, errors = 0, 0, 0
     for f in findings:
         try:
             rid = bridge.submit_finding(f, program_handle=program, dry_run=dry_run)
@@ -204,10 +242,13 @@ def submit_cmd(engagement_id: str, platform: str, program: str,
                 submitted += 1
             else:
                 skipped += 1
-        except Exception:
-            skipped += 1
+        except Exception as exc:
+            errors += 1
+            logger.error("submit_cmd error for finding %s: %s", getattr(f, "id", "?"), exc)
     label = "[DRY RUN] " if dry_run else ""
-    click.echo(f"{label}Submitted {submitted}, skipped {skipped} (duplicates/dry-run/errors)")
+    click.echo(
+        f"{label}Submitted {submitted}, skipped {skipped} (duplicates/dry-run), errors {errors}"
+    )
 
 
 @main.command("watch")
@@ -221,23 +262,14 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
               interval: int, data_dir: Path) -> None:
     """Poll platform for report status changes and sync to local store."""
     import time
-    from BUGBOUNTY_AGENT.platforms.hackerone import HackerOneAdapter
-    from BUGBOUNTY_AGENT.platforms.bugcrowd import BugcrowdAdapter
-    from BUGBOUNTY_AGENT.platforms.intigriti import IntigritiAdapter
-    from BUGBOUNTY_AGENT.platforms.yeswehack import YesWeHackAdapter
-    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
-    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
-    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+
     from BUGBOUNTY_AGENT.config import get_settings
-    _PLATFORM_NAMES = {"h1": "hackerone", "bugcrowd": "bugcrowd",
-                       "intigriti": "intigriti", "yeswehack": "yeswehack"}
+    from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
+    from BUGBOUNTY_AGENT.platforms.bridge import PlatformBridge
+    from BUGBOUNTY_AGENT.policy.audit import AuditLog
+
     s = get_settings()
-    adapters = {
-        "h1": HackerOneAdapter(api_token=s.hackerone_api_token),
-        "bugcrowd": BugcrowdAdapter(api_key=s.bugcrowd_api_key),
-        "intigriti": IntigritiAdapter(client_secret=s.intigriti_client_secret),
-        "yeswehack": YesWeHackAdapter(token=s.yeswehack_token),
-    }
+    adapters = _build_platform_adapters(s)
     data_dir.mkdir(parents=True, exist_ok=True)
     store = EvidenceStore(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
@@ -246,10 +278,23 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
                             platform_name=_PLATFORM_NAMES[platform])
     click.echo(f"Watching {platform}/{program} every {interval}s — Ctrl+C to stop")
     while True:
-        changed = bridge.sync_report_statuses(program)
-        if changed:
-            for c in changed:
-                click.echo(f"  {c['platform_report_id']}: {c['status']} → {c['new_status']}")
+        try:
+            time.sleep(1)  # H26: rate-limit spacing between API calls
+            changed = bridge.sync_report_statuses(program)
+            if changed:
+                for c in changed:
+                    click.echo(f"  {c['platform_report_id']}: {c['status']} \u2192 {c['new_status']}")
+        except Exception as exc:
+            # H26: handle HTTP 429 by respecting Retry-After header
+            retry_after = getattr(exc, "response", None)
+            if retry_after is not None:
+                retry_after = getattr(retry_after, "headers", {}).get("Retry-After")
+            if retry_after:
+                wait = int(retry_after)
+                logger.warning("Rate limited (429), waiting %ds", wait)
+                time.sleep(wait)
+                continue
+            logger.warning("watch_cmd poll error: %s", exc)
         time.sleep(interval)
 
 
@@ -259,11 +304,12 @@ def watch_cmd(platform: str, program: str, engagement_id: str,
 @click.option("--data-dir", type=click.Path(path_type=Path), default=Path(".bb_agent_data"))
 def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
     """Run a fully autonomous engagement using EngagementBrain."""
+    import yaml
+
     from BUGBOUNTY_AGENT.agents.brain import EngagementBrain
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.policy.audit import AuditLog
     from BUGBOUNTY_AGENT.policy.schema import ScopeManifest
-    import yaml
     data_dir.mkdir(parents=True, exist_ok=True)
     manifest = ScopeManifest(**yaml.safe_load(Path(scope_path).read_text()))
     store = EvidenceStore(data_dir)
@@ -284,10 +330,10 @@ def run_auto_cmd(scope_path: str, data_dir: Path) -> None:
 def finetune_cmd(base_model: str, samples: int, hub_repo: str | None,
                  data_dir: Path) -> None:
     """Launch QLoRA fine-tuning on collected training samples."""
+    from BUGBOUNTY_AGENT.config import get_settings
     from BUGBOUNTY_AGENT.evidence.store import EvidenceStore
     from BUGBOUNTY_AGENT.training.collector import TrainingDataCollector
     from BUGBOUNTY_AGENT.training.finetune import FineTuner
-    from BUGBOUNTY_AGENT.config import get_settings
     s = get_settings()
     store = EvidenceStore(data_dir)
     n = store.count_training_samples()
@@ -300,7 +346,7 @@ def finetune_cmd(base_model: str, samples: int, hub_repo: str | None,
     exported = collector.export_jsonl(out)
     click.echo(f"Exported {exported} samples to {out}")
     repo = hub_repo or f"bb-agent/triage-{base_model.split('/')[-1]}"
-    ft = FineTuner(hf_token=s.hf_token, base_model=base_model)
+    ft = FineTuner(hf_token=s.hf_token.get_secret_value(), base_model=base_model)
     job_id = ft.launch(out, hub_repo=repo)
     if job_id:
         click.echo(f"Fine-tuning job launched: {job_id}")
@@ -329,8 +375,8 @@ def model_pull(hub_repo: str) -> None:
 @model_group.command("status")
 def model_status() -> None:
     """Show ModelRouter status (Ollama availability, active model)."""
-    from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
     from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.model_router.ollama import OllamaClient
     s = get_settings()
     client = OllamaClient(base_url=s.ollama_base_url)
     available = client.is_available()
@@ -353,13 +399,13 @@ def model_set_default(backend: str) -> None:
 @click.option("--compare", default=None)
 def eval_cmd(suite: str, model_backend: str, compare: str | None) -> None:
     """Run evaluation suite against local or Claude model."""
-    from BUGBOUNTY_AGENT.training.eval import EvalHarness
-    from BUGBOUNTY_AGENT.model_router.router import ModelRouter
     from BUGBOUNTY_AGENT.config import get_settings
+    from BUGBOUNTY_AGENT.model_router.router import ModelRouter
+    from BUGBOUNTY_AGENT.training.eval import EvalHarness
     s = get_settings()
     # None → EvalHarness uses keyword-match heuristic fallback (see EvalHarness._predict)
     router = ModelRouter(ollama_base_url=s.ollama_base_url,
-                         anthropic_api_key=s.anthropic_api_key,
+                         anthropic_api_key=s.anthropic_api_key.get_secret_value(),
                          model=s.default_model) if model_backend == "local" else None
     harness = EvalHarness(model_router=router, model_label=model_backend)
     if suite == "cyberseqeval":

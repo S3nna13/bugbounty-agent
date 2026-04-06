@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/intel/epss.py
+# hypothesis_version: 6.151.10
+
+[3600.0, 100, ',', '.cache', 'bb_agent', 'cve', 'data', 'epss', 'epss_batch:', 'epss_scores.json']

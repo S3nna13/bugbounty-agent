@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/eval/harness.py
+# hypothesis_version: 6.151.10
+
+['audit.jsonl', 'error', 'gitleaks', 'httpx', 'inline', 'lab-smoke', 'nuclei', 'ok', 'semgrep', 'state', 'subfinder', 'trivy', 'zap']

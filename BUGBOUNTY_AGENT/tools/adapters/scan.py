@@ -14,6 +14,7 @@ def run_nuclei(
     rate_limit: int = 150,
     tags: list[str] | None = None,
     severities: list[str] | None = None,
+    exclude_tags: list[str] | None = None,
     timeout_sec: float = 1800.0,
 ) -> RunResult:
     exe = which_or_raise("nuclei")
@@ -31,6 +32,8 @@ def run_nuclei(
     ]
     if tags:
         args.extend(["-tags", ",".join(tags)])
+    if exclude_tags:
+        args.extend(["-etags", ",".join(exclude_tags)])
     if severities:
         args.extend(["-severity", ",".join(severities)])
     return run_tool(
@@ -56,9 +59,9 @@ def run_semgrep(path: Path, out_dir: Path, timeout_sec: float = 900.0) -> RunRes
 
 def run_trivy_fs(path: Path, out_dir: Path, timeout_sec: float = 900.0) -> RunResult:
     exe = which_or_raise("trivy")
-    rep = out_dir / "trivy.json"
+    rep = out_dir / "trivy.sarif"
     return run_tool(
-        [exe, "fs", "--format", "json", "--output", str(rep), str(path)],
+        [exe, "fs", "--format", "sarif", "--output", str(rep), str(path)],
         cwd=out_dir,
         timeout_sec=timeout_sec,
         stdout_path=out_dir / "trivy.stdout",

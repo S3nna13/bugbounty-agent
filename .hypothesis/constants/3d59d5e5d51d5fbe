@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/intel/engine.py
+# hypothesis_version: 6.151.10
+
+[0.7, 7.0, 9.0, '\\bCVE-\\d{4}-\\d{4,}\\b', 'critical', 'cve_intel', 'cves', 'cvss_v31_score', 'epss_max', 'high', 'info', 'kev_exploited', 'low', 'medium', 'nvd', 'raw', 'severity_guess']

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/ports.py
+# hypothesis_version: 6.151.10
+
+[600.0, '-json', '-l', '-o', '-p', '-rate', '-top-ports', 'naabu', 'naabu.err', 'naabu.jsonl', 'naabu.stdout', 'top-', 'top-100']

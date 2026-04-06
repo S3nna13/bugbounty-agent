@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/model_router/router.py
+# hypothesis_version: 6.151.10
+
+[0.0, 30.0, 200, 2048, 'claude-opus-4-6', 'content', 'llama3', 'max_tokens', 'messages', 'model', 'retry loop exhausted', 'role', 'system', 'user']

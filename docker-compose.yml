@@ -1,0 +1,159 @@
+# bb-agent v5.0.0 — Docker Compose stack
+#
+# Services:
+#   bb-agent  — main scanning agent (uses all ProjectDiscovery tools)
+#   zap       — OWASP ZAP passive spider (sidecar)
+#
+# Usage:
+#   cp .env.example .env && $EDITOR .env
+#   docker-compose build
+#   docker-compose run --rm bb-agent run /workspace/scopes/scope.yaml
+#   docker-compose run --rm bb-agent chat --scope /workspace/scopes/scope.yaml
+
+services:
+  bb-agent:
+    build:
+      context: .
+      target: app
+    volumes:
+      # Evidence storage (SQLite + blobs)
+      - ./data:/workspace/data
+      # Scope YAML files (read-only)
+      - ./scopes:/workspace/scopes:ro
+      # Code to scan (read-only, for SAST)
+      - ./code:/workspace/code:ro
+      # HuggingFace model cache (persist across runs)
+      - hf-cache:/home/bbagent/.cache/huggingface
+      # Nuclei template cache
+      - nuclei-templates:/home/bbagent/.config/nuclei
+    environment:
+      # LLM
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Threat intelligence
+      - SHODAN_API_KEY=${SHODAN_API_KEY:-}
+      - VT_API_KEY=${VT_API_KEY:-}
+      - CENSYS_API_ID=${CENSYS_API_ID:-}
+      - CENSYS_API_SECRET=${CENSYS_API_SECRET:-}
+      # ZAP (auto-configured to sidecar)
+      - ZAP_PROXY=http://zap:8080
+      - ZAP_API_KEY=${ZAP_API_KEY:?Set ZAP_API_KEY in .env}
+      # Logging
+      - BB_JSON_LOGS=true
+      - BB_LOG_LEVEL=${BB_LOG_LEVEL:-INFO}
+      # v5 — Intel APIs
+      - NVD_API_KEY=${NVD_API_KEY:-}
+      - CHAOS_API_KEY=${CHAOS_API_KEY:-}
+      # v5 — Observability
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+      - METRICS_PORT=${METRICS_PORT:-9090}
+      - OTLP_ENDPOINT=${OTLP_ENDPOINT:-}
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2.0'
+    depends_on:
+      zap:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    networks:
+      - bbnet
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.14.0
+    command: >
+      zap.sh -daemon
+      -host 0.0.0.0
+      -port 8080
+      -config api.key=${ZAP_API_KEY:?Set ZAP_API_KEY in .env}
+      -config api.addrs.addr.name=bb-agent
+      -config api.addrs.addr.regex=false
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/JSON/core/view/version/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - bbnet
+
+  redis:
+    image: redis:7-alpine
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - bbnet
+
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - bbnet
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - bbnet
+
+volumes:
+  hf-cache:
+  nuclei-templates:
+  redis-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  bbnet:
+    driver: bridge

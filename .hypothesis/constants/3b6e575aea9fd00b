@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/validators.py
+# hypothesis_version: 6.151.10
+
+[253, '.', 'http', 'https', 'loopback', 'private']

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/orchestrator/nodes/report.py
+# hypothesis_version: 6.151.10
+
+['path', 'report.md', 'report_path', 'report_written', 'steps']

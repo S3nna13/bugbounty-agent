@@ -1,0 +1,17 @@
+[package]
+name = "bb_validators"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "bb_validators"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = "0.25"
+regex = "1"
+url = "2"
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]

@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/url_enum.py
+# hypothesis_version: 6.151.10
+
+[300.0, ',', '--json', '--o', '--providers', 'gau', 'gau.err', 'gau.jsonl', 'gau.stdout']

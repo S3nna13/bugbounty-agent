@@ -1,0 +1,18 @@
+[package]
+name = "bb_scope"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "bb_scope"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.25" }
+regex = "1"
+ipnet = "2"
+url = "2"
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]

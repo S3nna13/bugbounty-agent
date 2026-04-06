@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/export/sarif_bundle.py
+# hypothesis_version: 6.151.10
+
+[500, 2000, '$schema', '2.1.0', '5.0.0', 'Unknown Finding', 'bugbounty-agent', 'critical', 'cwe', 'cwe_ids', 'description', 'driver', 'error', 'fullDescription', 'high', 'id', 'info', 'informational', 'level', 'locations', 'low', 'medium', 'message', 'name', 'note', 'properties', 'raw', 'results', 'ruleId', 'rule_id', 'rules', 'runs', 'severity_guess', 'shortDescription', 'tags', 'text', 'title', 'tool', 'unknown', 'utf-8', 'version', 'warning']

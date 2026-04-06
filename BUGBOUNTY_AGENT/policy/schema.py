@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import functools
+import logging
 import re
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
+
+logger = logging.getLogger(__name__)
+
+# Try Rust extension first (ReDoS-proof, faster), fall back to Python
+try:
+    from bb_scope import host_in_scope as _rust_host_in_scope
+    from bb_scope import url_in_scope as _rust_url_in_scope
+    _USE_RUST_SCOPE = True
+except ImportError:
+    _USE_RUST_SCOPE = False
 
 
 class RateLimits(BaseModel):
@@ -40,16 +53,12 @@ class ScopeManifest(BaseModel):
     )
     allow_tools: list[str] = Field(
         default_factory=lambda: [
-            "subfinder",
-            "httpx",
-            "dnsx",
-            "katana",
-            "naabu",
-            "nuclei",
-            "semgrep",
-            "trivy",
-            "gitleaks",
-            "zap",
+            "subfinder", "httpx", "dnsx", "katana", "naabu", "nuclei",
+            "semgrep", "trivy", "gitleaks", "zap",
+            # v5 recon additions
+            "gau", "arjun", "gowitness",
+            # v5 scan additions
+            "dalfox", "sqlmap", "graphql-cop", "trufflehog",
         ],
         description="Tool names the orchestrator may invoke",
     )
@@ -97,6 +106,31 @@ class ScopeManifest(BaseModel):
     allow_poc_generation: bool = Field(default=False)
     platform: str | None = Field(default=None)
     program_handle: str | None = Field(default=None)
+    # v5 recon flags
+    bbot_enabled: bool = Field(default=False, description="Use BBOT as primary recon engine")
+    chaos_enabled: bool = Field(default=False, description="Fetch subdomains from ProjectDiscovery Chaos API")
+    certstream_enabled: bool = Field(default=False, description="Live cert transparency monitoring")
+    # v5 scan flags
+    xss_enabled: bool = Field(default=False, description="Run Dalfox XSS scanner (active_approved only)")
+    sqli_enabled: bool = Field(default=False, description="Run sqlmap SQL injection scanner (active_approved only)")
+    sqli_level: int = Field(default=2, ge=1, le=3, description="sqlmap --level cap (max 3)")
+    sqli_risk: int = Field(default=2, ge=1, le=3, description="sqlmap --risk cap (max 3)")
+    graphql_enabled: bool = Field(default=False, description="Run graphql-cop + InQL on detected GraphQL endpoints")
+    # v5 intel flags
+    nvd_enabled: bool = Field(default=False, description="Enrich findings with NVD CVE data")
+    epss_enabled: bool = Field(default=False, description="Enrich findings with EPSS exploitation probability")
+    kev_enabled: bool = Field(default=False, description="Flag findings with CVEs in CISA KEV catalog")
+    cmdi_enabled: bool = Field(default=False, description="Run Commix command injection scanner (active_approved only)")
+    ssti_enabled: bool = Field(default=False, description="Run tplmap SSTI scanner (active_approved only)")
+    crlf_enabled: bool = Field(default=False, description="Run CRLFuzz CRLF injection scanner")
+    cors_enabled: bool = Field(default=False, description="Run Corsy CORS misconfiguration scanner")
+    jwt_enabled: bool = Field(default=False, description="Run jwt_tool JWT testing")
+    smuggling_enabled: bool = Field(default=False, description="Run Smuggler HTTP request smuggling detector (active_approved only)")
+    ssrf_enabled: bool = Field(default=False, description="Run SSRFmap SSRF scanner (active_approved only)")
+    fuzz_enabled: bool = Field(default=False, description="Run ffuf content discovery")
+    nikto_enabled: bool = Field(default=False, description="Run Nikto web server scanner")
+    cloud_enum_enabled: bool = Field(default=False, description="Run S3Scanner cloud bucket enumeration")
+    tls_enabled: bool = Field(default=False, description="Run testssl.sh TLS/SSL configuration analysis")
     kill_switch_file: str | None = Field(
         default=None,
         description="If this path exists, PolicyEngine denies all tool calls",
@@ -119,22 +153,86 @@ class ScopeManifest(BaseModel):
         return cls.model_validate(data)
 
 
+@functools.lru_cache(maxsize=128)
+def _compiled_oos_patterns(patterns: tuple[str, ...]) -> tuple[re.Pattern, ...]:
+    """Compile and cache out_of_scope_patterns regex (bounded lru_cache)."""
+    compiled: list[re.Pattern] = []
+    for p in patterns:
+        try:
+            compiled.append(re.compile(p, re.IGNORECASE))
+        except re.error as exc:
+            logger.warning("invalid_oos_pattern pattern=%r error=%s", p, exc)
+    return tuple(compiled)
+
+
+def _is_ip(host: str) -> bool:
+    """Check if host is an IP address (v4 or v6) without splitting on ':'."""
+    try:
+        ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def _strip_port(host: str) -> str:
+    """Strip port from host, handling IPv6 bracket notation correctly."""
+    # Handle [::1]:8080 style
+    if host.startswith("["):
+        bracket_end = host.find("]")
+        if bracket_end != -1:
+            return host[1:bracket_end]
+        return host[1:]  # malformed but best-effort
+    # Only strip port for non-IPv6 bare addresses
+    try:
+        addr = ip_address(host)
+        # It's a valid IP with no port — return as-is
+        return str(addr)
+    except ValueError:
+        pass
+    # Not a valid IP — safe to split on last ':' for host:port
+    if ":" in host and not host.count(":") > 1:
+        return host.rsplit(":", 1)[0]
+    return host
+
+
 def host_in_scope(manifest: ScopeManifest, host: str) -> bool:
     """Return True if host is covered by domains/hosts/cidrs (simple check)."""
-    h = host.lower().split(":")[0]
+    if _USE_RUST_SCOPE:
+        return _rust_host_in_scope(
+            list(manifest.domains), list(manifest.hosts),
+            list(manifest.cidrs), list(manifest.out_of_scope_patterns), host
+        )
+    h = _strip_port(host).lower()
+
+    # Check out_of_scope_patterns FIRST — if host matches any, deny immediately
+    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
+        if compiled.search(h):
+            return False
+
     if h in {x.lower() for x in manifest.hosts}:
         return True
     for d in manifest.domains:
         if h == d or h.endswith("." + d):
             return True
-    # CIDR check omitted for MVP — require explicit host listing for IPs
-    if h in {c.split("/")[0] for c in manifest.cidrs}:
-        return True
+
+    # CIDR membership check (supports both IPv4 and IPv6)
+    for cidr in manifest.cidrs:
+        try:
+            if ip_address(h) in ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+
     return False
 
 
 def url_in_scope(manifest: ScopeManifest, url: str) -> bool:
     """Best-effort URL scope check."""
+    if _USE_RUST_SCOPE:
+        return _rust_url_in_scope(
+            list(manifest.domains), list(manifest.hosts),
+            list(manifest.cidrs), list(manifest.out_of_scope_patterns), url
+        )
     from urllib.parse import urlparse
 
     try:
@@ -144,13 +242,13 @@ def url_in_scope(manifest: ScopeManifest, url: str) -> bool:
         return False
     if not host:
         return False
+    # M1: Only allow http, https, ws, wss schemes
+    if u.scheme not in ("http", "https", "ws", "wss"):
+        return False
     if not host_in_scope(manifest, host):
         return False
     path = u.path or "/"
-    for pat in manifest.out_of_scope_patterns:
-        try:
-            if re.search(pat, f"{host}{path}"):
-                return False
-        except re.error:
-            continue
+    for compiled in _compiled_oos_patterns(tuple(manifest.out_of_scope_patterns)):
+        if compiled.search(f"{host}{path}"):
+            return False
     return True

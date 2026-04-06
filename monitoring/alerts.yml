@@ -1,0 +1,35 @@
+# bb-agent alerting rules for Prometheus
+
+groups:
+  - name: bb-agent-health
+    rules:
+      - alert: ScrapeTargetDown
+        expr: up{job="bb-agent"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "bb-agent scrape target is down"
+          description: "The bb-agent metrics endpoint has been unreachable for more than 2 minutes."
+
+      - alert: HighToolFailureRate
+        expr: |
+          (
+            sum(rate(bb_agent_tool_errors_total[5m])) /
+            sum(rate(bb_agent_tool_invocations_total[5m]))
+          ) > 0.25
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tool failure rate exceeds 25%"
+          description: "More than 25% of tool invocations have failed over the last 5 minutes."
+
+      - alert: ScopeViolationDetected
+        expr: increase(bb_agent_scope_violations_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scope violation detected"
+          description: "One or more out-of-scope actions were attempted in the last 5 minutes."

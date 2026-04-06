@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/policy/guards.py
+# hypothesis_version: 6.151.10
+
+['engagement_id', 'reason', 'target', 'target_denied', 'tool', 'tool_denied']

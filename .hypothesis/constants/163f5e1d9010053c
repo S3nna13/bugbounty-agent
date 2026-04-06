@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/training/train.py
+# hypothesis_version: 6.151.10
+
+['--base-model', '--batch-size', '--dataset-repo', '--epochs', '--hub-repo', '--lora-alpha', '--lora-r', '--output-dir', './output', 'BB_BASE_MODEL', 'BB_DATASET_REPO', 'BB_HUB_REPO', 'LoRA alpha', 'LoRA rank', '__main__', 'all-linear', 'text', 'train']

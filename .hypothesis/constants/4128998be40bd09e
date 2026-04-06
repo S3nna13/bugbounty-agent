@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/ml/triage.py
+# hypothesis_version: 6.151.10
+
+[0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 3.0, 5.0, 2000, 'ATTACK', 'CVE', 'CWE', 'PRODUCT', 'SOFTWARE', 'SecureBERT2.0-NER', 'TECH', 'VERSION', 'VULN', 'VULNERABILITY', '\\bCWE-\\d{1,4}\\b', 'buffer overflow', 'clickjacking', 'command injection', 'cross-site scripting', 'csrf', 'default credential', 'deserialization', 'directory traversal', 'dos', 'entities', 'entity_density', 'entity_group', 'hardcoded', 'heuristic', 'idor', 'lfi', 'misconfiguration', 'ml', 'model', 'ner', 'open redirect', 'path traversal', 'privilege escalation', 'rce', 'rfi', 'score', 'simple', 'sql injection', 'sqli', 'ssrf', 'weak cryptography', 'word', 'xml external entity', 'xss', 'xxe']

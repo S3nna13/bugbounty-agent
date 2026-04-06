@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/sqli.py
+# hypothesis_version: 6.151.10
+
+[900.0, '--batch', '--forms', '--output-dir', '--random-agent', '-m', 'sqlmap', 'sqlmap.err', 'sqlmap.stdout', 'sqlmap_output']

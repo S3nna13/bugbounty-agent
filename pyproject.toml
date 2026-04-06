@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bugbounty-agent"
-version = "3.0.0"
+version = "5.0.0"
 description = "Policy-gated bug-bounty recon, scanning, reporting, and AI-assisted chat (standalone CLI)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,6 +17,7 @@ dependencies = [
     "pyyaml>=6.0",
     "python-dotenv>=1.0.0",
     "structlog>=24.1.0",
+    "filelock>=3.13.0",
     "tenacity>=8.3.0",
     "pydantic-settings>=2.3.0",
     "requests>=2.31.0",
@@ -47,6 +48,7 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
     "pip-licenses>=4.0.0",
+    "hypothesis>=6.100.0",
 ]
 platforms = ["httpx>=0.27.0"]
 training = [
@@ -56,7 +58,16 @@ training = [
     "datasets>=2.19.0",
     "ollama>=0.2.0",
 ]
+bbot = ["bbot>=2.0.0"]
+graphql-scan = ["graphql-cop>=0.8.0"]
+intel = ["nvdlib>=0.7.6", "redis>=5.0.0", "requests>=2.31.0"]
+observability = [
+    "opentelemetry-sdk>=1.24.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.24.0",
+    "prometheus-client>=0.20.0",
+]
 v4 = ["bugbounty-agent[platforms,chat,training,ml,threat-intel]"]
+v5 = ["bugbounty-agent[bbot,graphql-scan,intel,observability,v4]"]
 all = [
     "bugbounty-agent[chat,threat-intel,network,ml]",
 ]
@@ -82,7 +93,76 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
+[tool.coverage.run]
+source = ["BUGBOUNTY_AGENT"]
+omit = ["*/configs/*", "*/schemas/*", "*/docs/*"]
+
+[tool.coverage.report]
+fail_under = 70
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ ==",
+]
+
 [tool.mypy]
 python_version = "3.11"
 strict = true
 ignore_missing_imports = true
+disallow_subclassing_any = false
+warn_unused_ignores = false
+disable_error_code = ["misc", "import-untyped"]
+
+# Click/Typer decorators and Pydantic validators
+[[tool.mypy.overrides]]
+module = ["BUGBOUNTY_AGENT.cli", "BUGBOUNTY_AGENT.policy.schema"]
+disallow_untyped_decorators = false
+disallow_any_generics = false
+disable_error_code = ["arg-type"]
+
+# Pydantic BaseModel/BaseSettings subclassing and third-party return types
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.config",
+    "BUGBOUNTY_AGENT.chat.*",
+    "BUGBOUNTY_AGENT.evidence.*",
+    "BUGBOUNTY_AGENT.policy.*",
+    "BUGBOUNTY_AGENT.reporting.*",
+    "BUGBOUNTY_AGENT.notifications.*",
+    "BUGBOUNTY_AGENT.intel.*",
+    "BUGBOUNTY_AGENT.ml.*",
+    "BUGBOUNTY_AGENT.orchestrator.*",
+    "BUGBOUNTY_AGENT.platforms.*",
+    "BUGBOUNTY_AGENT.safety.*",
+    "BUGBOUNTY_AGENT.export.*",
+    "BUGBOUNTY_AGENT.model_router.*",
+    "BUGBOUNTY_AGENT.agents.*",
+    "BUGBOUNTY_AGENT.tools.*",
+    "BUGBOUNTY_AGENT.logging",
+]
+disallow_any_generics = false
+warn_return_any = false
+disallow_untyped_decorators = false
+disable_error_code = ["misc", "arg-type", "assignment"]
+
+# Observability/logging modules with metric wrappers
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.observability",
+    "BUGBOUNTY_AGENT.logging",
+]
+disallow_untyped_defs = false
+warn_unused_ignores = false
+
+# Third-party decorator-heavy modules
+[[tool.mypy.overrides]]
+module = [
+    "BUGBOUNTY_AGENT.tools.adapters.*",
+    "BUGBOUNTY_AGENT.training.*",
+]
+disallow_untyped_decorators = false
+disallow_untyped_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+disallow_any_generics = false

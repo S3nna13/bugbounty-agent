@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/tools/adapters/graphql.py
+# hypothesis_version: 6.151.10
+
+[120.0, '-f', '-o', '-t', 'graphql-cop', 'graphql_cop.err', 'graphql_cop.json', 'graphql_cop.stdout', 'json']

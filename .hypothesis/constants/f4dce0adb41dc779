@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/policy/audit.py
+# hypothesis_version: 6.151.10
+
+['.lock', '0', 'a', 'event_type', 'payload', 'prev_hash', 'record_hash', 'ts', 'utf-8']

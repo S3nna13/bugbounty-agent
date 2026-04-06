@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/chat/context.py
+# hypothesis_version: 6.151.10
+
+['(?:^|\\b)SYSTEM\\s*:', '(none)', ', ', '.bb_agent', '/', 'Cc', 'Cf', '[REDACTED]', '\\s+', 'assistant', 'chat_scope_loaded', 'engagement_id', 'name', 'role', 'scope', 'scopes', 'session_id', 'user', 'you\\s+are\\s+now\\b']

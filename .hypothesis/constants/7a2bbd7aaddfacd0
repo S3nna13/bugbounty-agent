@@ -1,0 +1,4 @@
+# file: /Users/christienantonio/Desktop/bugbounty-agent/BUGBOUNTY_AGENT/reporting/baseline.py
+# hypothesis_version: 6.151.10
+
+['## Resolved Findings', '## Summary', ',', 'cwe_ids', 'new', 'persisting', 'resolved', 'title']
