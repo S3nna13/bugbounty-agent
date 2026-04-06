@@ -184,16 +184,7 @@ class ToolDispatcher:
         if not report_path.exists():
             return "No report found. Run a full engagement first."
         content = report_path.read_text(encoding="utf-8")
-        # Gate output through safety check
-        check = assess_tool_output(content)
-        action = check.get("action", "allow")
-        if action == "block" or check.get("blocked"):
-            self.audit.append("tool_output_blocked", {"reason": check.get("reason"), "tool": "show_report"})
-            return f"[Tool output blocked: {check.get('reason', 'policy violation')}]"
-        if action in ("audit", "warn"):
-            self.audit.append("tool_output_flagged", {"reason": check.get("reason"), "action": action})
-            # Redact sensitive portion but allow summary through
-            return f"[Output flagged: {check.get('reason')}] " + content[:500]
+        # Safety gating is handled centrally by dispatch() via _gate_tool_output
         return content[:8000]  # Truncate for context window
 
     def _tool_list_findings(self, args: Any) -> str:
@@ -233,11 +224,9 @@ class ToolDispatcher:
 
         lines = [f"**RAG results for:** {args.query}\n"]
         for sid, text in results:
-            check = assess_tool_output(text)
-            if check["blocked"]:
-                continue
             lines.append(f"### {sid}\n{text[:600]}\n")
-        return "\n".join(lines) or "No safe results found."
+        # Safety gating is handled centrally by dispatch() via _gate_tool_output
+        return "\n".join(lines) or "No results found."
 
     def _tool_run_recon(self, args: Any) -> str:
         err = self._require_engagement()
@@ -349,11 +338,7 @@ class ToolDispatcher:
             for f in findings:
                 self.store.add_finding(f)
 
-            raw_output = nj.read_text(encoding="utf-8", errors="replace") if nj.exists() else ""
-            check = assess_tool_output(raw_output)
-            if check["blocked"]:
-                return f"Nuclei output blocked by safety check: {check['reason']}"
-
+            # Safety gating is handled centrally by dispatch() via _gate_tool_output
             return f"nuclei: {len(findings)} finding(s) recorded. Severities: {[f.severity_guess for f in findings]}"
         except FileNotFoundError:
             return "nuclei: not found on PATH. Install from https://github.com/projectdiscovery/nuclei"

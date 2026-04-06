@@ -62,10 +62,13 @@ class PlatformBridge:
             return None
 
         # Write pre-flight row before API call to prevent concurrent duplicates
+        # Use finding_id as transient key to avoid collision when multiple
+        # submissions are in-flight simultaneously.
+        pending_key = f"pending:{finding.id}"
         self._store.add_platform_report(
             engagement_id=self._engagement_id, finding_id=finding.id,
             platform=self._platform_name, program_handle=program_handle,
-            platform_report_id="pending", status="submitting",
+            platform_report_id=pending_key, status="submitting",
         )
 
         url = (finding.raw or {}).get("url", "")
@@ -78,10 +81,10 @@ class PlatformBridge:
                 url=url,
             )
         except Exception as exc:
-            self._store.update_platform_report_status("pending", f"failed:{exc}")
+            self._store.update_platform_report_status(pending_key, f"failed:{exc}")
             raise
 
-        self._store.update_platform_report_status("pending", "submitted")
+        self._store.update_platform_report_status(pending_key, "submitted")
         self._store.add_platform_report(
             engagement_id=self._engagement_id, finding_id=finding.id,
             platform=self._platform_name, program_handle=program_handle,
