@@ -134,6 +134,172 @@ def parse_naabu_jsonl(path: Path, engagement_id: str) -> list[FindingRecord]:
     return out
 
 
+def parse_corsy_json(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse Corsy JSON output into FindingRecords."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    findings: list[FindingRecord] = []
+    if isinstance(data, dict):
+        for url, issues in data.items():
+            if not isinstance(issues, list):
+                continue
+            for issue in issues:
+                findings.append(FindingRecord(
+                    id=str(uuid.uuid4()),
+                    engagement_id=engagement_id,
+                    title=f"CORS Misconfiguration: {issue.get('type', 'unknown')}",
+                    description=f"URL: {url}\nClass: {issue.get('class', '')}\nCredentials: {issue.get('credentials', '')}",
+                    cwe_ids=["CWE-942"],
+                    severity_guess="medium",
+                    status="new",
+                    evidence_ids=[],
+                    raw={"url": url, "tool": "corsy", **issue},
+                ))
+    return findings
+
+
+def parse_ffuf_json(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse ffuf JSON output into FindingRecords."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    findings: list[FindingRecord] = []
+    results = data.get("results", [])
+    for r in results:
+        status = r.get("status", 0)
+        url = r.get("url", r.get("input", {}).get("FUZZ", ""))
+        if status in (200, 201, 301, 302, 403):
+            findings.append(FindingRecord(
+                id=str(uuid.uuid4()),
+                engagement_id=engagement_id,
+                title=f"Discovered path: {url} (HTTP {status})",
+                description=f"Content length: {r.get('length', 'unknown')}, Words: {r.get('words', 'unknown')}",
+                cwe_ids=["CWE-538"] if status == 200 else [],
+                severity_guess="info",
+                status="new",
+                evidence_ids=[],
+                raw={"url": url, "status": status, "tool": "ffuf", **r},
+            ))
+    return findings
+
+
+def parse_crlfuzz_txt(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse CRLFuzz text output into FindingRecords."""
+    if not path.exists():
+        return []
+    findings: list[FindingRecord] = []
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            url = line.strip()
+            if url and url.startswith("http"):
+                findings.append(FindingRecord(
+                    id=str(uuid.uuid4()),
+                    engagement_id=engagement_id,
+                    title=f"CRLF Injection: {url}",
+                    description=f"CRLFuzz confirmed CRLF injection at {url}",
+                    cwe_ids=["CWE-93"],
+                    severity_guess="medium",
+                    status="new",
+                    evidence_ids=[],
+                    raw={"url": url, "tool": "crlfuzz"},
+                ))
+    except OSError:
+        pass
+    return findings
+
+
+def parse_testssl_json(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse testssl.sh JSON output into FindingRecords."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    findings: list[FindingRecord] = []
+    entries = data if isinstance(data, list) else data.get("scanResult", [{}])[0].get("vulnerabilities", [])
+    for entry in entries:
+        severity = entry.get("severity", "INFO").lower()
+        if severity in ("ok", "info"):
+            continue
+        finding_id = entry.get("id", "unknown")
+        findings.append(FindingRecord(
+            id=str(uuid.uuid4()),
+            engagement_id=engagement_id,
+            title=f"TLS Issue: {finding_id}",
+            description=entry.get("finding", ""),
+            cwe_ids=["CWE-326"] if "weak" in finding_id.lower() else ["CWE-295"],
+            severity_guess=severity if severity in ("low", "medium", "high", "critical") else "low",
+            status="new",
+            evidence_ids=[],
+            raw={"tool": "testssl", **entry},
+        ))
+    return findings
+
+
+def parse_nikto_json(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse Nikto JSON output into FindingRecords."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    findings: list[FindingRecord] = []
+    vulns: list[dict] = []
+    if isinstance(data, list):
+        for host_data in data:
+            if isinstance(host_data, dict):
+                vulns.extend(host_data.get("vulnerabilities", []))
+    elif isinstance(data, dict):
+        vulns = data.get("vulnerabilities", [])
+    for v in vulns:
+        osvdb = v.get("OSVDB", v.get("id", ""))
+        findings.append(FindingRecord(
+            id=str(uuid.uuid4()),
+            engagement_id=engagement_id,
+            title=f"Nikto: {v.get('msg', 'Web server issue')}",
+            description=v.get("msg", ""),
+            cwe_ids=[],
+            severity_guess="info",
+            status="new",
+            evidence_ids=[],
+            raw={"tool": "nikto", "osvdb": osvdb, **v},
+        ))
+    return findings
+
+
+def parse_commix_stdout(path: Path, engagement_id: str) -> list[FindingRecord]:
+    """Parse Commix stdout for confirmed injection indicators."""
+    if not path.exists():
+        return []
+    findings: list[FindingRecord] = []
+    try:
+        content = path.read_text(encoding="utf-8", errors="replace")
+        if "is injectable" in content.lower() or "command injection" in content.lower():
+            findings.append(FindingRecord(
+                id=str(uuid.uuid4()),
+                engagement_id=engagement_id,
+                title="Command Injection (Commix)",
+                description=content[:500],
+                cwe_ids=["CWE-78"],
+                severity_guess="critical",
+                status="new",
+                evidence_ids=[],
+                raw={"tool": "commix", "output_preview": content[:1000]},
+            ))
+    except OSError:
+        pass
+    return findings
+
+
 def parse_nuclei_jsonl(path: Path, engagement_id: str) -> list[FindingRecord]:
     if not path.exists():
         return []
