@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urlparse
 
 from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     GraphState,
@@ -13,7 +14,15 @@ from BUGBOUNTY_AGENT.orchestrator.nodes.state import (
     _persist_findings,
     _rate_limit_int,
 )
-from BUGBOUNTY_AGENT.orchestrator.parsers import parse_nuclei_jsonl
+from BUGBOUNTY_AGENT.orchestrator.parsers import (
+    parse_commix_stdout,
+    parse_corsy_json,
+    parse_crlfuzz_txt,
+    parse_ffuf_json,
+    parse_nikto_json,
+    parse_nuclei_jsonl,
+    parse_testssl_json,
+)
 from BUGBOUNTY_AGENT.orchestrator.zap_alerts import parse_zap_summary_json
 from BUGBOUNTY_AGENT.policy.guards import guard_tool
 from BUGBOUNTY_AGENT.policy.nuclei_params import nuclei_effective_options
@@ -161,13 +170,16 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             wd_cmdi = ctx.data_dir / "commix"
             wd_cmdi.mkdir(parents=True, exist_ok=True)
             try:
+                ran = False
                 # Run against first few URLs with parameters
                 for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:5]:
                     url_line = url_line.strip()
                     if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "commix", steps, target=url_line):
                         cr = tools.run_commix(url_line, wd_cmdi)
                         ctx.store.add_tool_run(ctx.engagement_id, "commix", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
-                steps.append("commix_ok")
+                        _persist_findings(ctx, parse_commix_stdout(wd_cmdi / "commix.stdout", ctx.engagement_id))
+                        ran = True
+                steps.append("commix_ok" if ran else "commix_skip:no_matching_urls")
             except FileNotFoundError as e:
                 steps.append(f"commix_skip:{e}")
 
@@ -180,17 +192,21 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             wd_ssti = ctx.data_dir / "tplmap"
             wd_ssti.mkdir(parents=True, exist_ok=True)
             try:
+                ran = False
                 for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:5]:
                     url_line = url_line.strip()
                     if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "tplmap", steps, target=url_line):
                         tr = tools.run_tplmap(url_line, wd_ssti)
                         ctx.store.add_tool_run(ctx.engagement_id, "tplmap", " ".join(tr.argv)[:500], tr.exit_code, tr.stdout_path, tr.stderr_path, tr.duration_ms)
-                steps.append("tplmap_ok")
+                        ran = True
+                steps.append("tplmap_ok" if ran else "tplmap_skip:no_matching_urls")
             except FileNotFoundError as e:
                 steps.append(f"tplmap_skip:{e}")
 
-        # CRLFuzz — CRLF injection
+        # CRLFuzz — CRLF injection (active_approved only — sends injection payloads)
         if (manifest.crlf_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
                 and urls.exists()
                 and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "crlfuzz", steps)):
             wd_crlf = ctx.data_dir / "crlfuzz"
@@ -198,12 +214,15 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             try:
                 cr = tools.run_crlfuzz(urls, wd_crlf)
                 ctx.store.add_tool_run(ctx.engagement_id, "crlfuzz", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
+                _persist_findings(ctx, parse_crlfuzz_txt(wd_crlf / "crlfuzz.txt", ctx.engagement_id))
                 steps.append("crlfuzz_ok")
             except FileNotFoundError as e:
                 steps.append(f"crlfuzz_skip:{e}")
 
-        # Corsy — CORS misconfiguration
+        # Corsy — CORS misconfiguration (active_approved only — sends injection payloads)
         if (manifest.cors_enabled
+                and manifest.scan_mode == "active_approved"
+                and ctx.approve_active_scan
                 and urls.exists()
                 and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "corsy", steps)):
             wd_cors = ctx.data_dir / "corsy"
@@ -211,6 +230,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             try:
                 cr = tools.run_corsy(urls, wd_cors)
                 ctx.store.add_tool_run(ctx.engagement_id, "corsy", " ".join(cr.argv)[:500], cr.exit_code, cr.stdout_path, cr.stderr_path, cr.duration_ms)
+                _persist_findings(ctx, parse_corsy_json(wd_cors / "corsy.json", ctx.engagement_id))
                 steps.append("corsy_ok")
             except FileNotFoundError as e:
                 steps.append(f"corsy_skip:{e}")
@@ -224,12 +244,14 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
             wd_xss2 = ctx.data_dir / "xsstrike"
             wd_xss2.mkdir(parents=True, exist_ok=True)
             try:
+                ran = False
                 for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
                     url_line = url_line.strip()
                     if url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "xsstrike", steps, target=url_line):
                         xr = tools.run_xsstrike(url_line, wd_xss2)
                         ctx.store.add_tool_run(ctx.engagement_id, "xsstrike", " ".join(xr.argv)[:500], xr.exit_code, xr.stdout_path, xr.stderr_path, xr.duration_ms)
-                steps.append("xsstrike_ok")
+                        ran = True
+                steps.append("xsstrike_ok" if ran else "xsstrike_skip:no_matching_urls")
             except FileNotFoundError as e:
                 steps.append(f"xsstrike_skip:{e}")
 
@@ -239,16 +261,19 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         if (manifest.smuggling_enabled
                 and manifest.scan_mode == "active_approved"
                 and ctx.approve_active_scan
-                and urls.exists()):
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "smuggler", steps)):
             wd_smug = ctx.data_dir / "smuggler"
             wd_smug.mkdir(parents=True, exist_ok=True)
             try:
+                ran = False
                 for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
                     url_line = url_line.strip()
                     if url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "smuggler", steps, target=url_line):
                         sr = tools.run_smuggler(url_line, wd_smug)
                         ctx.store.add_tool_run(ctx.engagement_id, "smuggler", " ".join(sr.argv)[:500], sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms)
-                steps.append("smuggler_ok")
+                        ran = True
+                steps.append("smuggler_ok" if ran else "smuggler_skip:no_matching_urls")
             except FileNotFoundError as e:
                 steps.append(f"smuggler_skip:{e}")
 
@@ -256,16 +281,19 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
         if (manifest.ssrf_enabled
                 and manifest.scan_mode == "active_approved"
                 and ctx.approve_active_scan
-                and urls.exists()):
+                and urls.exists()
+                and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "ssrfmap", steps)):
             wd_ssrf = ctx.data_dir / "ssrfmap"
             wd_ssrf.mkdir(parents=True, exist_ok=True)
             try:
+                ran = False
                 for url_line in urls.read_text(encoding="utf-8", errors="replace").splitlines()[:3]:
                     url_line = url_line.strip()
                     if "?" in url_line and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "ssrfmap", steps, target=url_line):
                         sr = tools.run_ssrfmap(url_line, wd_ssrf)
                         ctx.store.add_tool_run(ctx.engagement_id, "ssrfmap", " ".join(sr.argv)[:500], sr.exit_code, sr.stdout_path, sr.stderr_path, sr.duration_ms)
-                steps.append("ssrfmap_ok")
+                        ran = True
+                steps.append("ssrfmap_ok" if ran else "ssrfmap_skip:no_matching_urls")
             except FileNotFoundError as e:
                 steps.append(f"ssrfmap_skip:{e}")
 
@@ -289,6 +317,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                     if wordlist.exists():
                         fr = tools.run_ffuf(fuzz_url, wordlist, wd_fuzz, rate_limit=_rate_limit_int(manifest))
                         ctx.store.add_tool_run(ctx.engagement_id, "ffuf", " ".join(fr.argv)[:500], fr.exit_code, fr.stdout_path, fr.stderr_path, fr.duration_ms)
+                        _persist_findings(ctx, parse_ffuf_json(wd_fuzz / "ffuf.json", ctx.engagement_id))
                         steps.append("ffuf_ok")
                     else:
                         steps.append("ffuf_skip:no_wordlist")
@@ -313,6 +342,7 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                 if first_url and guard_tool(ctx.policy, ctx.audit, ctx.engagement_id, "nikto", steps, target=first_url):
                     nr = tools.run_nikto(first_url, wd_nikto)
                     ctx.store.add_tool_run(ctx.engagement_id, "nikto", " ".join(nr.argv)[:500], nr.exit_code, nr.stdout_path, nr.stderr_path, nr.duration_ms)
+                    _persist_findings(ctx, parse_nikto_json(wd_nikto / "nikto.json", ctx.engagement_id))
                     steps.append("nikto_ok")
                 else:
                     steps.append("nikto_skip:no_http_url")
@@ -341,11 +371,14 @@ def make_scan_node(ctx: RunContext) -> Callable[[GraphState], GraphState]:
                         first_url = line
                         break
                 if first_url:
-                    from urllib.parse import urlparse
-                    host = urlparse(first_url).netloc
+                    parsed_url = urlparse(first_url)
+                    host = parsed_url.hostname or ""
+                    if parsed_url.port and parsed_url.port != 443:
+                        host = f"{host}:{parsed_url.port}"
                     if host:
                         tr = tools.run_testssl(host, wd_tls)
                         ctx.store.add_tool_run(ctx.engagement_id, "testssl.sh", " ".join(tr.argv)[:500], tr.exit_code, tr.stdout_path, tr.stderr_path, tr.duration_ms)
+                        _persist_findings(ctx, parse_testssl_json(wd_tls / "testssl.json", ctx.engagement_id))
                         steps.append("testssl_ok")
                 else:
                     steps.append("testssl_skip:no_https_url")

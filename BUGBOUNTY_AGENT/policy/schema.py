@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 from ipaddress import ip_address, ip_network
@@ -152,20 +153,16 @@ class ScopeManifest(BaseModel):
         return cls.model_validate(data)
 
 
-_OOS_PATTERN_CACHE: dict[tuple[str, ...], list[re.Pattern]] = {}
-
-
-def _compiled_oos_patterns(patterns: tuple[str, ...]) -> list[re.Pattern]:
-    """Compile and cache out_of_scope_patterns regex (module-level cache)."""
-    if patterns not in _OOS_PATTERN_CACHE:
-        compiled: list[re.Pattern] = []
-        for p in patterns:
-            try:
-                compiled.append(re.compile(p, re.IGNORECASE))
-            except re.error as exc:
-                logger.warning("invalid_oos_pattern pattern=%r error=%s", p, exc)
-        _OOS_PATTERN_CACHE[patterns] = compiled
-    return _OOS_PATTERN_CACHE[patterns]
+@functools.lru_cache(maxsize=128)
+def _compiled_oos_patterns(patterns: tuple[str, ...]) -> tuple[re.Pattern, ...]:
+    """Compile and cache out_of_scope_patterns regex (bounded lru_cache)."""
+    compiled: list[re.Pattern] = []
+    for p in patterns:
+        try:
+            compiled.append(re.compile(p, re.IGNORECASE))
+        except re.error as exc:
+            logger.warning("invalid_oos_pattern pattern=%r error=%s", p, exc)
+    return tuple(compiled)
 
 
 def _is_ip(host: str) -> bool:

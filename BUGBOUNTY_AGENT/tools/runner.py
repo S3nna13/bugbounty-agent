@@ -207,4 +207,14 @@ def run_tool_with_retry(
         return _inner()
     except RetryError as retry_err:
         # All attempts exhausted — return the last RunResult.
-        return retry_err.last_attempt.result()
+        try:
+            return retry_err.last_attempt.result()
+        except Exception as exc:
+            return RunResult(
+                exit_code=-2,
+                stdout_path=str(stdout_path),
+                stderr_path=str(stderr_path),
+                duration_ms=0,
+                argv=list(argv),
+                error=f"all_retries_failed:{exc}",
+            )
