@@ -22,19 +22,9 @@ logger = logging.getLogger(__name__)
 _ACTIVE_PROCS: dict[int, subprocess.Popen[bytes]] = {}
 _ACTIVE_PROCS_LOCK = threading.Lock()
 
-TOOL_BINARY_ALLOWLIST = {
-    "subfinder", "httpx", "nuclei", "dnsx", "naabu",
-    "arjun", "gowitness", "trufflehog", "sqlmap", "dalfox",
-    "gau", "graphql-cop", "pyshark", "semgrep", "katana",
-    "trivy", "alterx", "wafw00f", "nomore403", "osv-scanner",
-    "subzy", "notify", "interactsh-client", "feroxbuster",
-    "schemathesis", "vulnhuntr", "uncover",
-    "commix", "tplmap", "crlfuzz",
-    "corsy", "jwt_tool", "smuggler",
-    "ssrfmap", "ffuf", "nikto",
-    "retire", "whatweb", "s3scanner",
-    "linkfinder", "testssl.sh", "xsstrike",
-}
+from BUGBOUNTY_AGENT.tools.tool_defs import get_binary_allowlist
+
+TOOL_BINARY_ALLOWLIST = get_binary_allowlist()
 
 
 @dataclass
