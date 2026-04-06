@@ -59,7 +59,7 @@ def test_preflight_row_written_before_api_call():
     # The first add_platform_report call should be status="submitting"
     first_call = store.add_platform_report.call_args_list[0]
     assert first_call.kwargs["status"] == "submitting"
-    assert first_call.kwargs["platform_report_id"] == "pending"
+    assert first_call.kwargs["platform_report_id"].startswith("pending:")
 
     # The adapter should have been called
     adapter.submit_report.assert_called_once()
@@ -86,7 +86,7 @@ def test_status_updated_to_failed_on_error():
 
     store.update_platform_report_status.assert_called_once()
     args = store.update_platform_report_status.call_args
-    assert args[0][0] == "pending"
+    assert args[0][0].startswith("pending:")
     assert args[0][1].startswith("failed:")
 
 
